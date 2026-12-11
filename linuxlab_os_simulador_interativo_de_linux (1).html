@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinuxLab OS — Simulador Interativo de Linux</title>
+
+  <!-- Fontes: Inter para UI e JetBrains Mono para o Terminal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ubuntu: {
+              bg: '#0d1117',
+              surface: '#161b22',
+              panel: '#1c2128',
+              accent: '#e95420',
+              purple: '#77216f',
+              terminal: '#0a0e14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Tone.js para efeitos sonoros sutis e opcionais ao concluir missões -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden selection:bg-orange-500/30 selection:text-orange-200">
+
+  <!-- ===================================================================== -->
+  <!-- BARRA SUPERIOR DO SISTEMA (ESTILO GNOME / UBUNTU DESKTOP)             -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+    <!-- Identidade do Sistema + Usuário Ativo -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-gradient-to-r from-orange-600 to-fuchsia-700 px-2.5 py-1.5 rounded-xl shadow-md">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <span class="font-bold text-xs sm:text-sm tracking-tight text-white">LinuxLab OS</span>
+      </div>
+
+      <!-- Crachá de Usuário / Sessão -->
+      <div id="top-user-badge" class="hidden sm:flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/80 px-2.5 py-1 rounded-lg text-xs font-mono text-emerald-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="header-user-text">estudante@linuxlab</span>
+      </div>
+    </div>
+
+    <!-- Indicadores de Telemetria em Tempo Real + Progresso -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+      <!-- Mini Monitor CPU / RAM -->
+      <div class="hidden md:flex items-center gap-3 bg-slate-950/70 border border-slate-800 px-3 py-1 rounded-xl text-xs font-mono">
+        <div class="flex items-center gap-1.5" title="Uso atual de CPU">
+          <span class="text-slate-400">CPU</span>
+          <span id="header-cpu" class="font-semibold text-amber-400">84%</span>
+        </div>
+        <span class="text-slate-700">|</span>
+        <div class="flex items-center gap-1.5" title="Uso atual de Memória RAM">
+          <span class="text-slate-400">RAM</span>
+          <span id="header-ram" class="font-semibold text-sky-400">3.1/8.0G</span>
+        </div>
+      </div>
+
+      <!-- Barra de Progresso das Missões -->
+      <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700/70 px-2.5 py-1 rounded-xl">
+        <span class="text-xs font-medium text-slate-300 hidden sm:inline">Missões:</span>
+        <span id="progress-text" class="text-xs font-bold font-mono text-orange-400">0/15</span>
+        <div class="w-16 sm:w-24 h-2 bg-slate-950 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-orange-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Botão Som -->
+      <button id="btn-sound" type="button" title="Ativar/Desativar sons" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition active:scale-95">
+        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+
+      <!-- Botão Calculadora Chmod -->
+      <button id="btn-open-chmod" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-300 text-xs font-semibold transition flex items-center gap-1.5 active:scale-95">
+        <span class="font-mono font-bold">rwx</span>
+        <span class="hidden sm:inline">Permissões</span>
+      </button>
+
+      <!-- Botão Reiniciar Sistema -->
+      <button id="btn-reset-modal" type="button" title="Reiniciar sistema de arquivos" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/70 border border-slate-700 hover:border-rose-700/60 text-slate-300 hover:text-rose-300 text-xs font-medium transition active:scale-95">
+        Resetar
+      </button>
+
+      <!-- Relógio -->
+      <span id="system-clock" class="hidden xl:inline text-xs font-mono text-slate-400 pl-1">00:00</span>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- NAVEGAÇÃO MOBILE (VISÍVEL EM TELAS PEQUENAS / TABLETS)                -->
+  <!-- ===================================================================== -->
+  <nav class="lg:hidden sticky top-[53px] z-20 bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex items-center gap-2 overflow-x-auto">
+    <button data-mobile-view="terminal" class="mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-orange-600 text-white shadow transition">
+      Terminal
+    </button>
+    <button data-mobile-view="missions" class="mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 transition">
+      Missões
+    </button>
+    <button data-mobile-view="files" class="mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 transition">
+      Arquivos
+    </button>
+    <button data-mobile-view="monitor" class="mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 transition">
+      Sistema/Guia
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- ÁREA PRINCIPAL DO DESKTOP LINUX (TERMINAL + PAINEL LATERAL)           -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 w-full max-w-[1680px] mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+    <!-- =================================================================== -->
+    <!-- COLUNA ESQUERDA: JANELA DO TERMINAL LINUX INTERATIVO                -->
+    <!-- =================================================================== -->
+    <section id="panel-terminal" class="lg:col-span-7 xl:col-span-7 flex flex-col bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden min-h-[72vh] lg:h-[calc(100vh-100px)]">
+
+      <!-- Barra de Título da Janela do Terminal -->
+      <div class="bg-slate-800/90 border-b border-slate-700/80 px-4 py-2.5 flex items-center justify-between gap-2 select-none">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-rose-500/90"></span>
+          <span class="w-3 h-3 rounded-full bg-amber-400/90"></span>
+          <span class="w-3 h-3 rounded-full bg-emerald-500/90"></span>
+          <span id="terminal-window-title" class="ml-2 text-xs font-mono text-slate-300 truncate">
+            bash — estudante@linuxlab: ~
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-mono text-slate-400 hidden sm:inline">Tab: autocompletar | ↑↓: histórico</span>
+          <button id="btn-clear-term" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-700/70 hover:bg-slate-600 text-slate-200 font-mono transition">
+            clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner da Missão Ativa no Topo do Terminal (Sempre Visível para Foco) -->
+      <div id="active-mission-banner" class="bg-gradient-to-r from-slate-900 via-slate-900 to-orange-950/40 border-b border-slate-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="banner-mission-badge" class="px-2 py-0.5 rounded-md bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
+              Missão 1
+            </span>
+            <h2 id="banner-mission-title" class="text-sm font-bold text-white truncate">
+              Carregando missão...
+            </h2>
+          </div>
+          <p id="banner-mission-desc" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-toggle-hint" type="button" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition active:scale-95">
+            💡 Ver Dica
+          </button>
+        </div>
+      </div>
+
+      <!-- Caixa de Dica Expansível -->
+      <div id="hint-box" class="hidden bg-amber-950/35 border-b border-amber-500/30 px-4 py-2.5 text-xs text-amber-100 flex items-start justify-between gap-3">
+        <div class="space-y-1">
+          <p id="hint-text" class="leading-relaxed"></p>
+          <div id="hint-command-wrap" class="hidden pt-1 flex items-center gap-2 flex-wrap">
+            <span class="text-amber-300/80">Exemplo:</span>
+            <code id="hint-command" class="font-mono bg-slate-950/90 text-emerald-300 px-2 py-0.5 rounded-md border border-slate-700"></code>
+            <button id="btn-fill-hint" type="button" class="text-[11px] underline text-amber-300 hover:text-white">
+              Inserir no terminal
+            </button>
+          </div>
+        </div>
+        <button id="btn-more-hint" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-medium">
+          Mostrar comando
+        </button>
+      </div>
+
+      <!-- Saída do Terminal (Scrollável) -->
+      <div id="terminal-output" class="flex-1 bg-[#0a0e14] p-4 font-mono text-xs sm:text-[13px] leading-relaxed overflow-y-auto space-y-1.5 cursor-text" tabindex="0">
+        <!-- Linhas de saída geradas dinamicamente via JS -->
+      </div>
+
+      <!-- Barra de Atalhos Rápidos para Celular / Prática Dinâmica -->
+      <div class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+        <span class="text-[11px] text-slate-500 font-semibold uppercase mr-1 shrink-0">Atalhos:</span>
+        <button data-quick-cmd="ls -la" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-slate-200 transition active:scale-95">ls -la</button>
+        <button data-quick-cmd="pwd" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-slate-200 transition active:scale-95">pwd</button>
+        <button data-quick-cmd="free -h" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-sky-300 transition active:scale-95">free -h</button>
+        <button data-quick-cmd="ps aux" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-sky-300 transition active:scale-95">ps aux</button>
+        <button data-quick-cmd="df -h" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-sky-300 transition active:scale-95">df -h</button>
+        <button data-quick-cmd="ip a" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-purple-300 transition active:scale-95">ip a</button>
+        <button data-quick-cmd="help" class="quick-chip shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-xs font-mono text-amber-300 transition active:scale-95">help</button>
+        <button id="btn-touch-tab" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-900/60 hover:bg-indigo-800 border border-indigo-700/70 text-xs font-mono text-indigo-200 transition active:scale-95">Tab ⇥</button>
+        <button id="btn-touch-up" type="button" class="shrink-0 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-300 transition active:scale-95">↑</button>
+      </div>
+
+      <!-- Área de Entrada de Comandos (Prompt Real) -->
+      <form id="terminal-form" class="bg-[#0d1219] border-t border-slate-800 px-3 sm:px-4 py-3 flex items-center gap-2">
+        <label for="terminal-input" id="terminal-prompt" class="font-mono text-xs sm:text-sm font-bold shrink-0 select-none flex items-center">
+          <span class="text-emerald-400">estudante@linuxlab</span><span class="text-slate-400">:</span><span class="text-sky-400">~</span><span class="text-slate-200 ml-0.5">$</span>
+        </label>
+        <input
+          id="terminal-input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          placeholder="Digite um comando Linux (ex: ls -la, chmod +x, free -h, help)..."
+          class="flex-1 min-w-0 bg-transparent text-slate-100 font-mono text-xs sm:text-sm focus:outline-none placeholder:text-slate-600"
+        />
+        <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow transition active:scale-95 shrink-0">
+          Executar ↵
+        </button>
+      </form>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- COLUNA DIREITA: MISSÕES, EXPLORADOR VISUAL & MONITOR DO SISTEMA     -->
+    <!-- =================================================================== -->
+    <aside id="panel-sidebar" class="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden min-h-[72vh] lg:h-[calc(100vh-100px)]">
+
+      <!-- Abas do Painel Direito (Desktop) -->
+      <div class="hidden lg:grid grid-cols-3 bg-slate-800/80 border-b border-slate-700/80 p-1.5 gap-1.5">
+        <button data-side-tab="missions" class="side-tab py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-orange-400 shadow border border-slate-700/80 transition">
+          🎯 Trilha de Missões
+        </button>
+        <button data-side-tab="files" class="side-tab py-2 px-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+          📁 Arquivos (Ao Vivo)
+        </button>
+        <button data-side-tab="monitor" class="side-tab py-2 px-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+          📊 Sistema & Cola
+        </button>
+      </div>
+
+      <!-- Conteúdo das Abas -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- =============================================================== -->
+        <!-- ABA 1: TRILHA DE MISSÕES                                        -->
+        <!-- =============================================================== -->
+        <div id="tab-missions" class="space-y-4">
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">Plano Prático de Linux</h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Execute comandos reais no terminal para destravar cada competência do sistema.
+              </p>
+            </div>
+            <span id="xp-badge" class="shrink-0 px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold">
+              0 XP
+            </span>
+          </div>
+
+          <!-- Lista de Módulos e Missões (Gerado via JS) -->
+          <div id="missions-list" class="space-y-4"></div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ABA 2: EXPLORADOR VISUAL DO SISTEMA DE ARQUIVOS (LIVE VFS)      -->
+        <!-- =============================================================== -->
+        <div id="tab-files" class="hidden space-y-4">
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white">Árvore de Arquivos em Tempo Real</h3>
+              <span id="vfs-cwd-pill" class="text-[11px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-lg">
+                /home/estudante
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">
+              Cada <code class="text-emerald-400">mkdir</code>, <code class="text-emerald-400">chmod</code>, <code class="text-emerald-400">chown</code> ou escrita altera esta estrutura na hora. Clique em um item para inspecionar permissões e conteúdo.
+            </p>
+          </div>
+
+          <!-- Árvore de Arquivos -->
+          <div id="vfs-tree" class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 font-mono text-xs space-y-1 max-h-[340px] overflow-y-auto"></div>
+
+          <!-- Inspetor de Nó Selecionado -->
+          <div id="vfs-inspector" class="bg-slate-800/50 border border-slate-700/80 rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-200 uppercase tracking-wider">Inspetor de Permissões & Metadados</span>
+              <span id="insp-type" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300">arquivo</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+                <span class="text-slate-500 block text-[10px] uppercase">Caminho</span>
+                <span id="insp-path" class="font-mono text-sky-300 break-all">/home/estudante/boas_vindas.txt</span>
+              </div>
+              <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+                <span class="text-slate-500 block text-[10px] uppercase">Dono : Grupo</span>
+                <span id="insp-owner" class="font-mono text-amber-300">estudante:estudante</span>
+              </div>
+              <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+                <span class="text-slate-500 block text-[10px] uppercase">Modo Simbólico</span>
+                <span id="insp-sym" class="font-mono text-emerald-400 font-bold">-rw-r--r--</span>
+              </div>
+              <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+                <span class="text-slate-500 block text-[10px] uppercase">Modo Octal</span>
+                <span id="insp-oct" class="font-mono text-orange-400 font-bold">644</span>
+              </div>
+            </div>
+            <div id="insp-content-wrap" class="bg-slate-950/90 p-2.5 rounded-lg border border-slate-800">
+              <span class="text-[10px] uppercase text-slate-500 block mb-1">Prévia (respeita permissões do usuário atual)</span>
+              <pre id="insp-content" class="font-mono text-[11px] text-slate-300 whitespace-pre-wrap break-words max-h-28 overflow-y-auto"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- ABA 3: MONITOR DE MEMÓRIA/PROCESSOS & COLA DE COMANDOS          -->
+        <!-- =============================================================== -->
+        <div id="tab-monitor" class="hidden space-y-4">
+
+          <!-- Cartões de Memória e CPU -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-400">Uso de CPU</span>
+                <span id="mon-cpu-val" class="text-xs font-mono font-bold text-amber-400">84%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="mon-cpu-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 84%"></div>
+              </div>
+              <p id="mon-cpu-note" class="text-[11px] text-rose-400">Alerta: processo consumindo muita CPU!</p>
+            </div>
+
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-400">Memória RAM (8 GB)</span>
+                <span id="mon-ram-val" class="text-xs font-mono font-bold text-sky-400">3.1 GB</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="mon-ram-bar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 39%"></div>
+              </div>
+              <p id="mon-ram-note" class="text-[11px] text-slate-400">Use <code class="text-sky-300">free -h</code> no terminal</p>
+            </div>
+          </div>
+
+          <!-- Tabela de Processos Ativos -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Processos Ativos (<code class="text-sky-400 lowercase">ps aux</code>)</h3>
+              <span id="mon-proc-count" class="text-[11px] font-mono text-slate-400">6 rodando</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left font-mono text-[11px]">
+                <thead class="text-slate-500 border-b border-slate-800">
+                  <tr>
+                    <th class="py-1.5 pr-2">PID</th>
+                    <th class="py-1.5 pr-2">USER</th>
+                    <th class="py-1.5 pr-2">%CPU</th>
+                    <th class="py-1.5 pr-2">MEM</th>
+                    <th class="py-1.5">CMD</th>
+                  </tr>
+                </thead>
+                <tbody id="mon-proc-tbody" class="divide-y divide-slate-800/60 text-slate-300"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Guia Rápido de Referência (Cola de Comandos) -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-orange-400">Guia Rápido de Comandos (Edital + Prática)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                <p class="font-bold text-emerald-400">Arquivos & Leitura/Escrita</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">ls -la</span> — lista detalhes/ocultos</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">cd / pwd</span> — navega / caminho atual</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">mkdir / touch</span> — cria pasta / arquivo</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">echo "x" &gt; a.txt</span> — escreve (sobrescreve)</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">echo "y" &gt;&gt; a.txt</span> — adiciona ao final</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">cat / grep</span> — ler / filtrar texto</p>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                <p class="font-bold text-amber-400">Permissões & Usuários</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">chmod 750 arq</span> — octal (r=4,w=2,x=1)</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">chmod +x sc.sh</span> — permite executar</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">chown user:grp</span> — muda dono/grupo</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">sudo cmd</span> — executa como root</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">su usuario</span> — troca de usuário</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">whoami / id</span> — identidade e grupos</p>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                <p class="font-bold text-sky-400">Memória, Disco & Processos</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">free -h</span> — memória RAM legível</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">df -h / du -sh</span> — disco / pasta</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">ps aux / top</span> — processos ativos</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">kill -9 PID</span> — encerra processo</p>
+              </div>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 space-y-1">
+                <p class="font-bold text-purple-400">Redes & Protocolos (Edital)</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">ip a</span> — interfaces IPv4 / IPv6</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">ss -tuln</span> — portas TCP/UDP abertas</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">dig / ping</span> — DNS / conectividade</p>
+                <p class="font-mono text-[11px] text-slate-300"><span class="text-white">ssh / curl</span> — acesso remoto / HTTP</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL INTERATIVO: CALCULADORA VISUAL DE PERMISSÕES CHMOD (rwx)        -->
+  <!-- ===================================================================== -->
+  <div id="modal-chmod" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Decodificador Visual de Permissões (<code class="text-orange-400">chmod</code>)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Entenda na prática Leitura (r=4), Escrita (w=2) e Execução (x=1).</p>
+        </div>
+        <button id="btn-close-chmod" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">✕</button>
+      </div>
+
+      <!-- Grade de Checkboxes Dono / Grupo / Outros -->
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <!-- Dono (u) -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-emerald-400">Dono (u)</div>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Ler (4)</span>
+            <input type="checkbox" data-perm="u-4" checked class="chmod-cb accent-emerald-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Escrever (2)</span>
+            <input type="checkbox" data-perm="u-2" checked class="chmod-cb accent-emerald-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Executar (1)</span>
+            <input type="checkbox" data-perm="u-1" checked class="chmod-cb accent-emerald-500 w-4 h-4" />
+          </label>
+          <div id="chmod-u-num" class="text-lg font-mono font-extrabold text-emerald-400 pt-1">7</div>
+        </div>
+
+        <!-- Grupo (g) -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-sky-400">Grupo (g)</div>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Ler (4)</span>
+            <input type="checkbox" data-perm="g-4" checked class="chmod-cb accent-sky-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Escrever (2)</span>
+            <input type="checkbox" data-perm="g-2" class="chmod-cb accent-sky-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Executar (1)</span>
+            <input type="checkbox" data-perm="g-1" checked class="chmod-cb accent-sky-500 w-4 h-4" />
+          </label>
+          <div id="chmod-g-num" class="text-lg font-mono font-extrabold text-sky-400 pt-1">5</div>
+        </div>
+
+        <!-- Outros (o) -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-purple-400">Outros (o)</div>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Ler (4)</span>
+            <input type="checkbox" data-perm="o-4" class="chmod-cb accent-purple-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Escrever (2)</span>
+            <input type="checkbox" data-perm="o-2" class="chmod-cb accent-purple-500 w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer p-1 hover:bg-slate-800/60 rounded">
+            <span>Executar (1)</span>
+            <input type="checkbox" data-perm="o-1" class="chmod-cb accent-purple-500 w-4 h-4" />
+          </label>
+          <div id="chmod-o-num" class="text-lg font-mono font-extrabold text-purple-400 pt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Resultado Combinado -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] uppercase text-slate-500 block">Notação Simbólica</span>
+          <span id="chmod-result-sym" class="font-mono text-base font-bold text-white">-rwxr-x---</span>
+        </div>
+        <div class="text-center sm:text-right">
+          <span class="text-[11px] uppercase text-slate-500 block">Comando Equivalente</span>
+          <code id="chmod-result-cmd" class="font-mono text-base font-bold text-orange-400">chmod 750 arquivo</code>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button id="btn-use-chmod" type="button" class="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition">
+          Inserir base no terminal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL PERSONALIZADO DE CONFIRMAÇÃO DE RESET (SEM confirm/alert)       -->
+  <!-- ===================================================================== -->
+  <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-white">Reiniciar Ambiente Linux?</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Isso restaurará o sistema de arquivos virtual, processos, permissões e progresso das missões para o estado inicial. Deseja continuar?
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-cancel-reset" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+          Cancelar
+        </button>
+        <button id="btn-confirm-reset" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+          Sim, Reiniciar Tudo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST DE NOTIFICAÇÃO (MISSÃO CONCLUÍDA / FEEDBACK)                    -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MOTOR DO SIMULADOR LINUX (VFS, PERMISSÕES, PROCESSOS, REDE, MISSÕES)  -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+       * 1. ESTADO GLOBAL DO SISTEMA OPERACIONAL SIMULADO
+       * ------------------------------------------------------------------- */
+      let state = null;
+      let soundEnabled = true;
+      let activeMobileView = 'terminal';
+      let activeSideTab = 'missions';
+      let selectedInspectorPath = '/home/estudante/boas_vindas.txt';
+      let hintStage = 0; // 0 = oculto, 1 = dica textual, 2 = comando exemplo
+
+      const TOTAL_RAM_MB = 8192; // 8 GB simulados
+
+      /**
+       * Cria o estado inicial limpo do sistema operacional Linux simulado.
+       */
+      function createInitialState() {
+        const nowStr = 'Nov 22 11:00';
+        return {
+          currentUser: 'estudante',
+          userStack: [], // permite voltar com 'exit' após 'su'
+          cwd: '/home/estudante',
+          history: [],
+          historyIndex: -1,
+          completedMissions: new Set(),
+          activeMissionId: 1,
+          commandLog: [], // guarda comandos executados para validação de missões
+          executedScripts: new Set(), // registra scripts executados com sucesso
+          users: {
+            root: { uid: 0, gid: 0, groups: ['root', 'sudo'], home: '/root', shell: '/bin/bash' },
+            estudante: { uid: 1000, gid: 1000, groups: ['estudante', 'devs', 'sudo'], home: '/home/estudante', shell: '/bin/bash' },
+            maria: { uid: 1001, gid: 1001, groups: ['maria', 'devs'], home: '/home/maria', shell: '/bin/bash' },
+            convidado: { uid: 1002, gid: 1002, groups: ['convidado'], home: '/home/convidado', shell: '/bin/bash' },
+          },
+          processes: [
+            { pid: 1, user: 'root', cpu: 0.2, memMB: 112, stat: 'Ss', cmd: '/sbin/init systemd' },
+            { pid: 412, user: 'root', cpu: 0.4, memMB: 86, stat: 'Ss', cmd: '/usr/sbin/sshd -D' },
+            { pid: 785, user: 'www-data', cpu: 1.8, memMB: 245, stat: 'S', cmd: 'nginx: worker process' },
+            { pid: 904, user: 'postgres', cpu: 2.5, memMB: 620, stat: 'Ss', cmd: 'postgres: main cluster' },
+            { pid: 1337, user: 'estudante', cpu: 1.1, memMB: 290, stat: 'S+', cmd: 'python3 monitor_infra.py' },
+            { pid: 4420, user: 'convidado', cpu: 74.2, memMB: 1620, stat: 'R', cmd: 'python3 loop_infinito.py' },
+          ],
+          fs: {
+            type: 'dir',
+            mode: 0o755,
+            owner: 'root',
+            group: 'root',
+            mtime: nowStr,
+            children: {
+              home: {
+                type: 'dir',
+                mode: 0o755,
+                owner: 'root',
+                group: 'root',
+                mtime: nowStr,
+                children: {
+                  estudante: {
+                    type: 'dir',
+                    mode: 0o755,
+                    owner: 'estudante',
+                    group: 'estudante',
+                    mtime: nowStr,
+                    children: {
+                      '.bashrc': {
+                        type: 'file',
+                        mode: 0o644,
+                        owner: 'estudante',
+                        group: 'estudante',
+                        mtime: nowStr,
+                        content: '# Configurações do shell Bash do estudante\nexport PS1="\\u@linuxlab:\\w\\$ "\nalias ll="ls -la"'
+                      },
+                      'boas_vindas.txt': {
+                        type: 'file',
+                        mode: 0o644,
+                        owner: 'estudante',
+                        group: 'estudante',
+                        mtime: nowStr,
+                        content: 'Bem-vindo ao LinuxLab OS!\nAqui você pratica comandos reais de arquivos, permissões (rwx), memória, processos e redes.\nDica: digite "help" para ver todos os comandos suportados.'
+                      },
+                      documentos: {
+                        type: 'dir',
+                        mode: 0o755,
+                        owner: 'estudante',
+                        group: 'devs',
+                        mtime: nowStr,
+                        children: {
+                          'relatorio.txt': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'devs',
+                            mtime: nowStr,
+                            content: 'RELATÓRIO DE INFRAESTRUTURA 2026\nStatus: Operacional\nAmbiente pronto para a nova trilha de desafios.'
+                          },
+                          'equipe.txt': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'estudante',
+                            mtime: nowStr,
+                            content: 'LISTA DA EQUIPE DE ENGENHARIA\n- estudante (Admin Linux)\n- maria (Dev Backend)\nCompartilhe este arquivo com o grupo devs usando chgrp.'
+                          },
+                          'segredo.conf': {
+                            type: 'file',
+                            mode: 0o600,
+                            owner: 'root',
+                            group: 'root',
+                            mtime: nowStr,
+                            content: '# CHAVES DE ADMINISTRADOR (SOMENTE ROOT)\nAPI_TOKEN="LX-9948-SECURE-KERNEL"\nVPN_GATEWAY="10.8.0.1"\nDB_MASTER_PASS="SudoMaster#2026"'
+                          }
+                        }
+                      },
+                      scripts: {
+                        type: 'dir',
+                        mode: 0o755,
+                        owner: 'estudante',
+                        group: 'estudante',
+                        mtime: nowStr,
+                        children: {
+                          'backup.sh': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'estudante',
+                            mtime: nowStr,
+                            content: '#!/bin/bash\necho "[BACKUP] Iniciando cópia de segurança dos arquivos..."\necho "[BACKUP] Compactando /home/estudante/documentos -> backup_2026.tar.gz"\necho "[BACKUP] Concluído com sucesso! Integridade SHA256 verificada."'
+                          }
+                        }
+                      },
+                      projetos: {
+                        type: 'dir',
+                        mode: 0o755,
+                        owner: 'estudante',
+                        group: 'devs',
+                        mtime: nowStr,
+                        children: {
+                          'app.log': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'devs',
+                            mtime: nowStr,
+                            content: '2026-11-22 10:01:12 [INFO] Servidor HTTP/2 iniciado na porta 443\n2026-11-22 10:04:45 [INFO] Conexão LDAP autenticada com sucesso\n2026-11-22 10:07:19 [WARN] Uso elevado de CPU detectado (PID 4420)\n2026-11-22 10:09:02 [ERROR] Falha de permissão ao gravar em /var/log/audit.log\n2026-11-22 10:12:30 [INFO] Balanceador de carga saudável\n2026-11-22 10:15:11 [ERROR] Timeout ao conectar no gateway SMTP porta 587'
+                          },
+                          'servidores.txt': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'devs',
+                            mtime: nowStr,
+                            content: '10.0.0.10 db-primary\n10.0.0.20 web-nginx-01\n10.0.0.30 proxy-haproxy'
+                          },
+                          'deploy.sh': {
+                            type: 'file',
+                            mode: 0o600,
+                            owner: 'estudante',
+                            group: 'devs',
+                            mtime: nowStr,
+                            content: '#!/bin/bash\necho "[DEPLOY] Validando container e variáveis de ambiente..."\necho "[DEPLOY] Publicando build v2.4 em produção com zero downtime..."\necho "[DEPLOY] Deploy finalizado com sucesso!"'
+                          },
+                          'temp_lixo.tmp': {
+                            type: 'file',
+                            mode: 0o644,
+                            owner: 'estudante',
+                            group: 'estudante',
+                            mtime: nowStr,
+                            content: 'Arquivo temporário antigo de cache. Pode ser removido com segurança.'
+                          }
+                        }
+                      }
+                    }
+                  },
+                  maria: {
+                    type: 'dir',
+                    mode: 0o750,
+                    owner: 'maria',
+                    group: 'devs',
+                    mtime: nowStr,
+                    children: {
+                      'notas_maria.txt': {
+                        type: 'file',
+                        mode: 0o640,
+                        owner: 'maria',
+                        group: 'devs',
+                        mtime: nowStr,
+                        content: 'Notas da equipe de Devs (acessível pelo dono maria e grupo devs).'
+                      }
+                    }
+                  }
+                }
+              },
+              etc: {
+                type: 'dir',
+                mode: 0o755,
+                owner: 'root',
+                group: 'root',
+                mtime: nowStr,
+                children: {
+                  passwd: {
+                    type: 'file',
+                    mode: 0o644,
+                    owner: 'root',
+                    group: 'root',
+                    mtime: nowStr,
+                    content: 'root:x:0:0:root:/root:/bin/bash\nestudante:x:1000:1000:Estudante Linux:/home/estudante:/bin/bash\nmaria:x:1001:1001:Maria Dev:/home/maria:/bin/bash\nconvidado:x:1002:1002:Convidado:/home/convidado:/bin/bash'
+                  },
+                  hosts: {
+                    type: 'file',
+                    mode: 0o644,
+                    owner: 'root',
+                    group: 'root',
+                    mtime: nowStr,
+                    content: '127.0.0.1 localhost\n::1       localhost ip6-localhost\n192.168.1.50 linuxlab.local\n10.0.0.10    db.interno.local'
+                  },
+                  'resolv.conf': {
+                    type: 'file',
+                    mode: 0o644,
+                    owner: 'root',
+                    group: 'root',
+                    mtime: nowStr,
+                    content: 'nameserver 1.1.1.1\nnameserver 8.8.8.8'
+                  }
+                }
+              },
+              var: {
+                type: 'dir',
+                mode: 0o755,
+                owner: 'root',
+                group: 'root',
+                mtime: nowStr,
+                children: {
+                  log: {
+                    type: 'dir',
+                    mode: 0o755,
+                    owner: 'root',
+                    group: 'root',
+                    mtime: nowStr,
+                    children: {
+                      syslog: {
+                        type: 'file',
+                        mode: 0o640,
+                        owner: 'root',
+                        group: 'root',
+                        mtime: nowStr,
+                        content: 'Nov 22 10:00:01 linuxlab kernel: Linux 6.8.0-linuxlab x86_64 iniciado\nNov 22 10:00:05 linuxlab systemd[1]: Serviço sshd ativo na porta 22'
+                      }
+                    }
+                  }
+                }
+              },
+              tmp: {
+                type: 'dir',
+                mode: 0o777,
+                owner: 'root',
+                group: 'root',
+                mtime: nowStr,
+                children: {}
+              }
+            }
+          }
+        };
+      }
+
+      /* -------------------------------------------------------------------
+       * 2. CATÁLOGO DE 15 NOVAS MISSÕES PROGRESSIVAS (4 MÓDULOS)
+       * ------------------------------------------------------------------- */
+      const MISSIONS = [
+        // MÓDULO 1: Manipulação Avançada de Arquivos e Logs
+        {
+          id: 1,
+          module: 'Módulo 1 · Arquivos, Busca e Logs',
+          title: 'Buscar Arquivos por Padrão (find)',
+          xp: 60,
+          desc: 'Use o comando find a partir do seu diretório home (~) para localizar arquivos de configuração com extensão *.conf (ou *.log).',
+          hint: 'Passe o caminho inicial e a opção -name seguida do padrão entre aspas.',
+          example: 'find ~ -name "*.conf"',
+          check: (ctx) => ctx.hasRanRegex(/\bfind\s+.*-name\s+/) && ctx.lastSuccess
+        },
+        {
+          id: 2,
+          module: 'Módulo 1 · Arquivos, Busca e Logs',
+          title: 'Copiar e Renomear Arquivos (cp e mv)',
+          xp: 70,
+          desc: 'Copie ~/boas_vindas.txt para ~/documentos/copia.txt usando cp e depois renomeie-o para ~/documentos/manual.txt usando mv.',
+          hint: 'Você pode executar "cp ~/boas_vindas.txt ~/documentos/copia.txt" e em seguida "mv ~/documentos/copia.txt ~/documentos/manual.txt".',
+          example: 'cp ~/boas_vindas.txt ~/documentos/copia.txt && mv ~/documentos/copia.txt ~/documentos/manual.txt',
+          check: () => Boolean(
+            getNode('/home/estudante/documentos/manual.txt') &&
+            !getNode('/home/estudante/documentos/copia.txt') &&
+            getNode('/home/estudante/boas_vindas.txt')
+          )
+        },
+        {
+          id: 3,
+          module: 'Módulo 1 · Arquivos, Busca e Logs',
+          title: 'Acrescentar Conteúdo sem Sobrescrever (>>)',
+          xp: 70,
+          desc: 'Adicione um novo servidor ao final de ~/projetos/servidores.txt usando redirecionamento de acréscimo (>>), mantendo os servidores anteriores.',
+          hint: 'Use >> (duplo maior) em vez de > para não apagar as linhas existentes.',
+          example: 'echo "10.0.0.40 cache-redis" >> ~/projetos/servidores.txt',
+          check: () => {
+            const node = getNode('/home/estudante/projetos/servidores.txt');
+            if (!node || node.type !== 'file') return false;
+            const lines = node.content.split('\n').filter(l => l.trim().length > 0);
+            return node.content.includes('10.0.0.10') && lines.length >= 4;
+          }
+        },
+        {
+          id: 4,
+          module: 'Módulo 1 · Arquivos, Busca e Logs',
+          title: 'Remover Arquivo Obsoleto e Ler Final do Log',
+          xp: 75,
+          desc: 'Apague o arquivo temporário ~/projetos/temp_lixo.tmp com rm e exiba apenas as últimas 3 linhas de ~/projetos/app.log usando tail.',
+          hint: 'Use "rm ~/projetos/temp_lixo.tmp" para excluir e "tail -n 3 ~/projetos/app.log" para ver o fim do log.',
+          example: 'rm ~/projetos/temp_lixo.tmp && tail -n 3 ~/projetos/app.log',
+          check: (ctx) => !getNode('/home/estudante/projetos/temp_lixo.tmp') && ctx.hasRanRegex(/\btail\s+.*app\.log/)
+        },
+
+        // MÓDULO 2: Usuários, Grupos e Permissões Avançadas
+        {
+          id: 5,
+          module: 'Módulo 2 · Usuários, Grupos e Permissões',
+          title: 'Cadastrar Novo Usuário no Linux (useradd)',
+          xp: 80,
+          desc: 'Crie uma nova conta de usuário chamada "carlos" utilizando privilégios de administrador (sudo useradd).',
+          hint: 'Adicionar usuários exige permissão de root: sudo useradd carlos.',
+          example: 'sudo useradd carlos',
+          check: () => Boolean(state.users['carlos'])
+        },
+        {
+          id: 6,
+          module: 'Módulo 2 · Usuários, Grupos e Permissões',
+          title: 'Compartilhar Arquivo com um Grupo (chgrp)',
+          xp: 80,
+          desc: 'Altere o grupo do arquivo ~/documentos/equipe.txt de "estudante" para "devs" usando o comando chgrp.',
+          hint: 'A sintaxe é: chgrp <novo_grupo> <arquivo>.',
+          example: 'chgrp devs ~/documentos/equipe.txt',
+          check: () => {
+            const node = getNode('/home/estudante/documentos/equipe.txt');
+            return Boolean(node && node.group === 'devs');
+          }
+        },
+        {
+          id: 7,
+          module: 'Módulo 2 · Usuários, Grupos e Permissões',
+          title: 'Criar Diretório Privado Exclusivo (chmod 700)',
+          xp: 90,
+          desc: 'Crie o diretório ~/cofre e ajuste sua permissão para 700 (apenas o dono pode ler, gravar e entrar; grupo e outros bloqueados).',
+          hint: 'Crie com "mkdir ~/cofre" e restrinja com "chmod 700 ~/cofre".',
+          example: 'mkdir ~/cofre && chmod 700 ~/cofre',
+          check: () => {
+            const node = getNode('/home/estudante/cofre');
+            return Boolean(node && node.type === 'dir' && node.mode === 0o700);
+          }
+        },
+        {
+          id: 8,
+          module: 'Módulo 2 · Usuários, Grupos e Permissões',
+          title: 'Liberar Execução para Dono e Grupo (750) e Rodar',
+          xp: 95,
+          desc: 'O script ~/projetos/deploy.sh está com modo 600. Ajuste para 750 (dono rwx, grupo r-x, outros ---) e execute-o!',
+          hint: 'Use "chmod 750 ~/projetos/deploy.sh" (ou "chmod u+x,g+rx ~/projetos/deploy.sh") e depois rode "~/projetos/deploy.sh".',
+          example: 'chmod 750 ~/projetos/deploy.sh && ~/projetos/deploy.sh',
+          check: () => {
+            const node = getNode('/home/estudante/projetos/deploy.sh');
+            return Boolean(
+              node &&
+              node.mode === 0o750 &&
+              state.executedScripts.has('/home/estudante/projetos/deploy.sh')
+            );
+          }
+        },
+
+        // MÓDULO 3: Automação, Pipes e Auditoria do Sistema
+        {
+          id: 9,
+          module: 'Módulo 3 · Automação, Pipes e Auditoria',
+          title: 'Criar e Executar seu Próprio Script Shell',
+          xp: 100,
+          desc: 'Crie ~/scripts/status.sh contendo uma linha echo (ex: echo "Sistema OK"), dê permissão de execução (+x) e rode o script.',
+          hint: 'Escreva com echo \'echo "Sistema OK"\' > ~/scripts/status.sh, aplique chmod +x e execute ~/scripts/status.sh.',
+          example: 'echo \'echo "Sistema OK"\' > ~/scripts/status.sh && chmod +x ~/scripts/status.sh && ~/scripts/status.sh',
+          check: () => {
+            const node = getNode('/home/estudante/scripts/status.sh');
+            return Boolean(
+              node &&
+              node.type === 'file' &&
+              (node.mode & 0o100) !== 0 &&
+              state.executedScripts.has('/home/estudante/scripts/status.sh')
+            );
+          }
+        },
+        {
+          id: 10,
+          module: 'Módulo 3 · Automação, Pipes e Auditoria',
+          title: 'Encadear Comandos com Pipe (|)',
+          xp: 85,
+          desc: 'Leia a lista de usuários em /etc/passwd com cat e conecte a saída via pipe (|) ao comando grep para filtrar por "estudante" ou "carlos".',
+          hint: 'O símbolo | envia a saída do comando da esquerda como entrada do comando da direita.',
+          example: 'cat /etc/passwd | grep estudante',
+          check: (ctx) => ctx.hasRanRegex(/\bcat\s+\/etc\/passwd\s*\|\s*grep\s+\S+/)
+        },
+        {
+          id: 11,
+          module: 'Módulo 3 · Automação, Pipes e Auditoria',
+          title: 'Auditar Kernel e Espaço de Diretório (uname & du)',
+          xp: 80,
+          desc: 'Inspecione todas as informações do kernel Linux com "uname -a" e verifique o tamanho ocupado pela pasta ~/projetos com "du -sh ~/projetos".',
+          hint: 'Rode "uname -a" e depois "du -sh ~/projetos" (ou encadeie ambos com &&).',
+          example: 'uname -a && du -sh ~/projetos',
+          check: (ctx) => ctx.hasRanRegex(/\buname\s+-a/) && ctx.hasRanRegex(/\bdu\s+/)
+        },
+        {
+          id: 12,
+          module: 'Módulo 3 · Automação, Pipes e Auditoria',
+          title: 'Encerrar Processo de Outro Usuário (sudo kill)',
+          xp: 110,
+          desc: 'O processo loop_infinito.py (PID 4420) pertence ao usuário "convidado" e está consumindo 74% da CPU! Finalize-o usando privilégio root.',
+          hint: 'Como o processo pertence a outro usuário, um kill comum será bloqueado. Utilize "sudo kill -9 4420".',
+          example: 'sudo kill -9 4420',
+          check: () => !state.processes.some(p => p.pid === 4420)
+        },
+
+        // MÓDULO 4: Redes, Configurações, HTTP/2 e SSH
+        {
+          id: 13,
+          module: 'Módulo 4 · Redes, HTTP/2 e Acesso Remoto',
+          title: 'Auditar Servidores DNS e Hosts Locais (/etc)',
+          xp: 75,
+          desc: 'Verifique quais servidores DNS estão configurados no Linux lendo /etc/resolv.conf (ou inspecione o mapeamento local em /etc/hosts).',
+          hint: 'Arquivos de configuração do sistema ficam em /etc. Use "cat /etc/resolv.conf".',
+          example: 'cat /etc/resolv.conf',
+          check: (ctx) => ctx.hasRanRegex(/\b(cat|head|tail|grep)\s+.*\/etc\/(resolv\.conf|hosts)/)
+        },
+        {
+          id: 14,
+          module: 'Módulo 4 · Redes, HTTP/2 e Acesso Remoto',
+          title: 'Inspecionar Cabeçalhos HTTP/2 e TLS (curl)',
+          xp: 85,
+          desc: 'Use o comando curl com a flag -I para consultar os cabeçalhos HTTP/2 e TLS do servidor https://linuxlab.local.',
+          hint: 'A flag -I solicita apenas os cabeçalhos de resposta HTTP.',
+          example: 'curl -I https://linuxlab.local',
+          check: (ctx) => ctx.hasRanRegex(/\bcurl\s+(-[a-zA-Z]+\s+)*\S+/)
+        },
+        {
+          id: 15,
+          module: 'Módulo 4 · Redes, HTTP/2 e Acesso Remoto',
+          title: 'Conectar a um Servidor Remoto via SSH',
+          xp: 100,
+          desc: 'Estabeleça uma conexão segura criptografada (porta 22/TCP) utilizando o cliente ssh no formato usuario@host.',
+          hint: 'Informe o usuário e o IP ou domínio separados por @, como "ssh admin@192.168.1.50".',
+          example: 'ssh admin@192.168.1.50',
+          check: (ctx) => ctx.hasRanRegex(/\bssh\s+\S+@\S+/)
+        }
+      ];
+
+      /* -------------------------------------------------------------------
+       * 3. UTILITÁRIOS DE ÁUDIO (TONE.JS) E FORMATAÇÃO
+       * ------------------------------------------------------------------- */
+      function playSuccessChime() {
+        if (!soundEnabled || typeof Tone === 'undefined') return;
+        try {
+          if (Tone.context.state !== 'running') {
+            Tone.start();
+          }
+          const synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+          }).toDestination();
+          synth.volume.value = -14;
+          const now = Tone.now();
+          synth.triggerAttackRelease('C5', '16n', now);
+          synth.triggerAttackRelease('E5', '16n', now + 0.09);
+          synth.triggerAttackRelease('G5', '8n', now + 0.18);
+        } catch (_) {
+          // Ignora silenciosamente caso o navegador bloqueie áudio
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /**
+       * Converte modo numérico (ex: 0o755) + tipo em notação simbólica (-rwxr-xr-x).
+       */
+      function formatMode(mode, type) {
+        const prefix = type === 'dir' ? 'd' : '-';
+        const triplets = [
+          (mode >> 6) & 7,
+          (mode >> 3) & 7,
+          mode & 7
+        ];
+        return prefix + triplets.map(v =>
+          ((v & 4) ? 'r' : '-') +
+          ((v & 2) ? 'w' : '-') +
+          ((v & 1) ? 'x' : '-')
+        ).join('');
+      }
+
+      function formatOctal(mode) {
+        return mode.toString(8).padStart(3, '0');
+      }
+
+      function getUserHome(username) {
+        return (state.users[username] && state.users[username].home) || `/home/${username}`;
+      }
+
+      /**
+       * Resolve caminhos relativos, '.', '..', e '~' em caminho absoluto normalizado.
+       */
+      function resolvePath(inputPath, baseCwd = state.cwd) {
+        if (!inputPath || inputPath === '.') return baseCwd;
+        let path = inputPath.trim();
+        const home = getUserHome(state.currentUser);
+        if (path === '~') {
+          path = home;
+        } else if (path.startsWith('~/')) {
+          path = home + path.slice(1);
+        } else if (!path.startsWith('/')) {
+          path = (baseCwd === '/' ? '' : baseCwd) + '/' + path;
+        }
+
+        const parts = path.split('/');
+        const stack = [];
+        for (const p of parts) {
+          if (!p || p === '.') continue;
+          if (p === '..') {
+            stack.pop();
+          } else {
+            stack.push(p);
+          }
+        }
+        return '/' + stack.join('/');
+      }
+
+      function getNode(absPath) {
+        const clean = resolvePath(absPath, '/');
+        if (clean === '/') return state.fs;
+        const parts = clean.slice(1).split('/');
+        let curr = state.fs;
+        for (const part of parts) {
+          if (!curr || curr.type !== 'dir' || !curr.children || !curr.children[part]) {
+            return null;
+          }
+          curr = curr.children[part];
+        }
+        return curr;
+      }
+
+      function getParentAndName(absPath) {
+        const clean = resolvePath(absPath, '/');
+        if (clean === '/') return { parentPath: '/', parent: null, name: '' };
+        const idx = clean.lastIndexOf('/');
+        const parentPath = idx === 0 ? '/' : clean.slice(0, idx);
+        const name = clean.slice(idx + 1);
+        return { parentPath, parent: getNode(parentPath), name };
+      }
+
+      /**
+       * Verifica permissões reais r (4), w (2), x (1) para o usuário efetivo.
+       */
+      function hasPermission(node, permBit, effectiveUser) {
+        if (!node) return false;
+        if (effectiveUser === 'root') return true;
+        const userObj = state.users[effectiveUser];
+        const userGroups = userObj ? userObj.groups : [effectiveUser];
+
+        let shift = 0; // outros
+        if (node.owner === effectiveUser) {
+          shift = 6; // dono
+        } else if (userGroups.includes(node.group)) {
+          shift = 3; // grupo
+        }
+        const bits = (node.mode >> shift) & 7;
+        return (bits & permBit) !== 0;
+      }
+
+      /**
+       * Aplica chmod simbólico (ex: +x, u+rw, g-w, o=r, a+x) ou octal (ex: 750).
+       */
+      function computeNewMode(currentMode, spec) {
+        if (/^[0-7]{3,4}$/.test(spec)) {
+          return parseInt(spec.slice(-3), 8);
+        }
+        let mode = currentMode;
+        const clauses = spec.split(',');
+        for (const clause of clauses) {
+          const match = clause.match(/^([ugoa]*)([+\-=])([rwx]*)$/);
+          if (!match) return null;
+          const who = match[1] || 'a';
+          const op = match[2];
+          const perms = match[3];
+
+          let permBits = 0;
+          if (perms.includes('r')) permBits |= 4;
+          if (perms.includes('w')) permBits |= 2;
+          if (perms.includes('x')) permBits |= 1;
+
+          const targets = [];
+          if (who.includes('u') || who.includes('a')) targets.push(6);
+          if (who.includes('g') || who.includes('a')) targets.push(3);
+          if (who.includes('o') || who.includes('a')) targets.push(0);
+
+          for (const shift of targets) {
+            if (op === '+') {
+              mode |= (permBits << shift);
+            } else if (op === '-') {
+              mode &= ~(permBits << shift);
+            } else if (op === '=') {
+              mode &= ~(7 << shift);
+              mode |= (permBits << shift);
+            }
+          }
+        }
+        return mode;
+      }
+
+      /* -------------------------------------------------------------------
+       * 4. PARSER E EXECUTOR DE COMANDOS LINUX
+       * ------------------------------------------------------------------- */
+
+      /**
+       * Divide a linha de comando respeitando aspas simples e duplas.
+       */
+      function tokenize(cmdLine) {
+        const tokens = [];
+        let current = '';
+        let quote = null;
+
+        for (let i = 0; i < cmdLine.length; i++) {
+          const ch = cmdLine[i];
+          if (quote) {
+            if (ch === quote) {
+              quote = null;
+            } else {
+              current += ch;
+            }
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+          } else if (/\s/.test(ch)) {
+            if (current.length > 0) {
+              tokens.push(current);
+              current = '';
+            }
+          } else if (ch === '>' && cmdLine[i + 1] === '>') {
+            if (current.length > 0) { tokens.push(current); current = ''; }
+            tokens.push('>>');
+            i++;
+          } else if (ch === '>' || ch === '|') {
+            if (current.length > 0) { tokens.push(current); current = ''; }
+            tokens.push(ch);
+          } else {
+            current += ch;
+          }
+        }
+        if (current.length > 0) tokens.push(current);
+        return tokens;
+      }
+
+      /**
+       * Executa uma linha completa (suporta &&, ;, pipes | e redirecionamento > / >>).
+       */
+      function executeCommandLine(rawInput) {
+        const trimmed = rawInput.trim();
+        if (!trimmed) return;
+
+        // Registra no histórico
+        state.history.push(trimmed);
+        state.historyIndex = state.history.length;
+        state.commandLog.push(trimmed);
+
+        // Imprime a linha digitada com o prompt atual
+        appendTerminalHtml(
+          `<div class="flex flex-wrap items-baseline gap-1.5 pt-1">` +
+          `<span class="font-bold select-none">${renderPromptHtml()}</span>` +
+          `<span class="text-slate-100 break-all">${escapeHtml(trimmed)}</span>` +
+          `</div>`
+        );
+
+        // Separa encadeamentos por && ou ; (fora de aspas)
+        const segments = splitChainedCommands(trimmed);
+        let overallSuccess = true;
+        let lastExecutedScript = null;
+
+        for (const seg of segments) {
+          if (seg.op === '&&' && !overallSuccess) break;
+          const result = runSinglePipeline(seg.cmd);
+          overallSuccess = result.ok;
+          if (result.executedScript) {
+            lastExecutedScript = result.executedScript;
+          }
+          if (result.html) {
+            appendTerminalHtml(result.html);
+          } else if (result.output !== undefined && result.output !== '') {
+            appendTerminalText(result.output, result.ok ? 'text-slate-200' : 'text-rose-400');
+          }
+          if (result.tip) {
+            appendTerminalHtml(`<div class="text-amber-300/90 text-[11px] bg-amber-950/30 border-l-2 border-amber-400 pl-2.5 py-1 my-1 rounded-r">💡 ${escapeHtml(result.tip)}</div>`);
+          }
+        }
+
+        // Avalia progresso das missões
+        evaluateMissions({
+          raw: trimmed,
+          lastSuccess: overallSuccess,
+          lastExecutedScript,
+          hasRanRegex: (re) => re.test(trimmed) || state.commandLog.some(c => re.test(c))
+        });
+
+        // Atualiza todas as visualizações do OS
+        refreshAllUI();
+        scrollTerminalBottom();
+      }
+
+      function splitChainedCommands(line) {
+        const parts = [];
+        let buf = '';
+        let quote = null;
+        let prevOp = null;
+
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (quote) {
+            if (ch === quote) quote = null;
+            buf += ch;
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+            buf += ch;
+          } else if (ch === '&' && line[i + 1] === '&') {
+            if (buf.trim()) parts.push({ op: prevOp, cmd: buf.trim() });
+            buf = '';
+            prevOp = '&&';
+            i++;
+          } else if (ch === ';') {
+            if (buf.trim()) parts.push({ op: prevOp, cmd: buf.trim() });
+            buf = '';
+            prevOp = ';';
+          } else {
+            buf += ch;
+          }
+        }
+        if (buf.trim()) parts.push({ op: prevOp, cmd: buf.trim() });
+        return parts;
+      }
+
+      function runSinglePipeline(cmdStr) {
+        const tokens = tokenize(cmdStr);
+        if (tokens.length === 0) return { ok: true, output: '' };
+
+        // Verifica redirecionamento de saída (> ou >>) no final
+        let redirectMode = null;
+        let redirectTarget = null;
+        const redirIdx = tokens.findIndex(t => t === '>' || t === '>>');
+        let execTokens = tokens;
+
+        if (redirIdx !== -1) {
+          redirectMode = tokens[redirIdx];
+          redirectTarget = tokens[redirIdx + 1];
+          if (!redirectTarget) {
+            return { ok: false, output: 'bash: erro de sintaxe próximo ao token inesperado `newline`' };
+          }
+          execTokens = tokens.slice(0, redirIdx);
+        }
+
+        // Divide por pipe |
+        const pipeStages = [];
+        let stage = [];
+        for (const t of execTokens) {
+          if (t === '|') {
+            pipeStages.push(stage);
+            stage = [];
+          } else {
+            stage.push(t);
+          }
+        }
+        if (stage.length > 0) pipeStages.push(stage);
+
+        let stdinText = null;
+        let lastRes = { ok: true, output: '' };
+
+        for (const st of pipeStages) {
+          lastRes = runAtomicCommand(st, stdinText);
+          if (!lastRes.ok) return lastRes;
+          stdinText = lastRes.output || '';
+        }
+
+        // Se houve redirecionamento (> ou >>), grava no arquivo destino
+        if (redirectMode && redirectTarget) {
+          const abs = resolvePath(redirectTarget);
+          const { parent, name } = getParentAndName(abs);
+          const effUser = state.currentUser;
+
+          if (!parent || parent.type !== 'dir') {
+            return { ok: false, output: `bash: ${redirectTarget}: Arquivo ou diretório inexistente` };
+          }
+
+          const existing = parent.children[name];
+          if (existing) {
+            if (existing.type === 'dir') {
+              return { ok: false, output: `bash: ${redirectTarget}: É um diretório` };
+            }
+            if (!hasPermission(existing, 2, effUser)) {
+              return {
+                ok: false,
+                output: `bash: ${redirectTarget}: Permissão negada`,
+                tip: `Você não tem permissão de escrita (w) em ${redirectTarget}. Verifique com "ls -l" ou ajuste com chmod.`
+              };
+            }
+            existing.content = redirectMode === '>>'
+              ? (existing.content ? existing.content + '\n' + (lastRes.output || '') : (lastRes.output || ''))
+              : (lastRes.output || '');
+            existing.mtime = getShortTime();
+          } else {
+            if (!hasPermission(parent, 2, effUser)) {
+              return { ok: false, output: `bash: ${redirectTarget}: Permissão negada no diretório pai` };
+            }
+            parent.children[name] = {
+              type: 'file',
+              mode: 0o644,
+              owner: effUser,
+              group: state.users[effUser]?.groups[0] || effUser,
+              mtime: getShortTime(),
+              content: lastRes.output || ''
+            };
+          }
+          selectedInspectorPath = abs;
+          return { ok: true, output: '' };
+        }
+
+        return lastRes;
+      }
+
+      function getShortTime() {
+        const d = new Date();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `Nov 22 ${hh}:${mm}`;
+      }
+
+      /**
+       * Executa um comando atômico (com suporte a sudo e execução de ./script.sh).
+       */
+      function runAtomicCommand(tokens, stdinText) {
+        if (!tokens || tokens.length === 0) return { ok: true, output: '' };
+
+        let effectiveUser = state.currentUser;
+        let args = [...tokens];
+
+        // Tratamento de sudo
+        if (args[0] === 'sudo') {
+          if (args.length < 2) {
+            return { ok: false, output: 'uso: sudo <comando> [argumentos...]', tip: 'Exemplo: sudo cat ~/documentos/segredo.conf' };
+          }
+          const userObj = state.users[state.currentUser];
+          if (state.currentUser !== 'root' && (!userObj || !userObj.groups.includes('sudo'))) {
+            return {
+              ok: false,
+              output: `${state.currentUser} não está no arquivo sudoers. Este incidente será reportado.`,
+              tip: 'Apenas usuários no grupo "sudo" (como "estudante") podem usar sudo. Digite "exit" para voltar.'
+            };
+          }
+          effectiveUser = 'root';
+          args.shift();
+        }
+
+        const cmd = args[0];
+        const params = args.slice(1);
+
+        // Execução direta de script/binário (ex: ./backup.sh ou ~/scripts/backup.sh ou /home/estudante/scripts/backup.sh)
+        if (cmd.startsWith('./') || cmd.startsWith('/') || cmd.startsWith('~/')) {
+          return handleScriptExecution(cmd, effectiveUser);
+        }
+
+        switch (cmd) {
+          case 'help':
+            return handleHelp();
+          case 'clear':
+          case 'cls':
+            document.getElementById('terminal-output').innerHTML = '';
+            return {
+              ok: true,
+              output: '',
+              tip: cmd === 'cls' ? 'No Linux o comando padrão é "clear", mas limpei a tela para você!' : null
+            };
+          case 'pwd':
+            return { ok: true, output: state.cwd };
+          case 'ls':
+          case 'dir':
+            return handleLs(params, effectiveUser, cmd === 'dir');
+          case 'cd':
+            return handleCd(params, effectiveUser);
+          case 'cat':
+            return handleCat(params, effectiveUser, stdinText);
+          case 'head':
+            return handleHeadTail(params, effectiveUser, stdinText, 'head');
+          case 'tail':
+            return handleHeadTail(params, effectiveUser, stdinText, 'tail');
+          case 'echo':
+            return { ok: true, output: params.join(' ') };
+          case 'mkdir':
+            return handleMkdir(params, effectiveUser);
+          case 'touch':
+            return handleTouch(params, effectiveUser);
+          case 'rm':
+            return handleRm(params, effectiveUser);
+          case 'cp':
+            return handleCpMv(params, effectiveUser, 'cp');
+          case 'mv':
+            return handleCpMv(params, effectiveUser, 'mv');
+          case 'grep':
+            return handleGrep(params, effectiveUser, stdinText);
+          case 'find':
+            return handleFind(params, effectiveUser);
+          case 'chmod':
+            return handleChmod(params, effectiveUser);
+          case 'chown':
+            return handleChown(params, effectiveUser);
+          case 'chgrp':
+            return handleChgrp(params, effectiveUser);
+          case 'whoami':
+            return { ok: true, output: effectiveUser };
+          case 'id':
+            return handleId(params, effectiveUser);
+          case 'groups':
+            return handleGroups(params, effectiveUser);
+          case 'su':
+            return handleSu(params);
+          case 'exit':
+            return handleExit();
+          case 'useradd':
+            return handleUseradd(params, effectiveUser);
+          case 'free':
+            return handleFree(params);
+          case 'df':
+            return handleDf(params);
+          case 'du':
+            return handleDu(params);
+          case 'ps':
+            return handlePs(params);
+          case 'top':
+          case 'htop':
+            return handleTop();
+          case 'kill':
+            return handleKill(params, effectiveUser);
+          case 'uptime':
+            return { ok: true, output: ` ${new Date().toTimeString().slice(0, 8)} up 3 days,  4:22,  1 user,  load average: ${getCpuLoad().toFixed(2)}, 0.68, 0.45` };
+          case 'uname':
+            return { ok: true, output: params.includes('-a') ? 'Linux linuxlab 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC x86_64 GNU/Linux' : 'Linux' };
+          case 'ip':
+          case 'ifconfig':
+            return handleIp(params);
+          case 'ss':
+          case 'netstat':
+            return handleSs();
+          case 'ping':
+            return handlePing(params);
+          case 'dig':
+          case 'nslookup':
+            return handleDns(cmd, params);
+          case 'curl':
+            return handleCurl(params);
+          case 'ssh':
+            return handleSsh(params);
+          case 'history':
+            return { ok: true, output: state.history.map((h, i) => ` ${String(i + 1).padStart(3, ' ')}  ${h}`).join('\n') };
+          default:
+            return {
+              ok: false,
+              output: `bash: ${cmd}: comando não encontrado`,
+              tip: 'Digite "help" para listar os comandos disponíveis neste simulador ou clique na aba "Sistema & Cola".'
+            };
+        }
+      }
+
+      /* -------------------------------------------------------------------
+       * 5. IMPLEMENTAÇÃO DOS COMANDOS LINUX
+       * ------------------------------------------------------------------- */
+
+      function handleHelp() {
+        const html = `
+          <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3 my-1 text-xs space-y-2">
+            <div class="text-orange-400 font-bold">Comandos Disponíveis no LinuxLab OS:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-300">
+              <div><span class="text-emerald-400 font-bold">Arquivos:</span> ls (-la), cd, pwd, mkdir, touch, cp, mv, rm (-r), find</div>
+              <div><span class="text-emerald-400 font-bold">Leitura/Escrita:</span> cat, head, tail, grep, echo "txt" &gt; arq, &gt;&gt;</div>
+              <div><span class="text-amber-400 font-bold">Permissões/Usuários:</span> chmod (750 / +x), chown, chgrp, sudo, su, exit, whoami, id, useradd</div>
+              <div><span class="text-sky-400 font-bold">Memória/Processos:</span> free (-h), df (-h), du (-sh), ps (aux), top, kill (-9 PID), uptime, uname -a</div>
+              <div><span class="text-purple-400 font-bold">Redes & Protocolos:</span> ip a, ss -tuln, ping, dig, nslookup, curl, ssh</div>
+              <div><span class="text-slate-400 font-bold">Execução:</span> ./script.sh ou ~/scripts/backup.sh</div>
+            </div>
+          </div>`;
+        return { ok: true, html };
+      }
+
+      function handleLs(params, effectiveUser, wasDirAlias) {
+        let showAll = false;
+        let longFmt = false;
+        let targetArg = null;
+
+        for (const p of params) {
+          if (p.startsWith('-')) {
+            if (p.includes('a')) showAll = true;
+            if (p.includes('l')) longFmt = true;
+          } else {
+            targetArg = p;
+          }
+        }
+
+        const absPath = resolvePath(targetArg || '.');
+        const node = getNode(absPath);
+        if (!node) {
+          return { ok: false, output: `ls: não foi possível acessar '${targetArg}': Arquivo ou diretório inexistente` };
+        }
+        if (!hasPermission(node, 4, effectiveUser)) {
+          return { ok: false, output: `ls: não foi possível abrir o diretório '${targetArg || absPath}': Permissão negada` };
+        }
+
+        if (node.type === 'file') {
+          const name = absPath.split('/').pop();
+          if (longFmt) {
+            const size = (node.content || '').length;
+            return {
+              ok: true,
+              output: `${formatMode(node.mode, 'file')} 1 ${node.owner.padEnd(9)} ${node.group.padEnd(9)} ${String(size).padStart(5)} ${node.mtime} ${name}`
+            };
+          }
+          return { ok: true, output: name };
+        }
+
+        let entries = Object.keys(node.children).sort();
+        if (!showAll) {
+          entries = entries.filter(n => !n.startsWith('.'));
+        }
+
+        if (entries.length === 0) {
+          return { ok: true, output: '', tip: wasDirAlias ? 'Dica: no Linux usamos "ls" em vez de "dir".' : null };
+        }
+
+        if (longFmt) {
+          const rows = entries.map(name => {
+            const child = node.children[name];
+            const modeStr = formatMode(child.mode, child.type);
+            const size = child.type === 'dir' ? 4096 : (child.content || '').length;
+            const colorClass = child.type === 'dir'
+              ? 'text-sky-400 font-bold'
+              : ((child.mode & 0o111) ? 'text-emerald-400 font-bold' : 'text-slate-200');
+            return `<div class="whitespace-pre"><span class="text-amber-300/90">${modeStr}</span> 1 ${escapeHtml(child.owner.padEnd(9))} ${escapeHtml(child.group.padEnd(9))} ${String(size).padStart(5)} <span class="text-slate-400">${child.mtime}</span> <span class="${colorClass}">${escapeHtml(name)}${child.type === 'dir' ? '/' : ''}</span></div>`;
+          });
+          return {
+            ok: true,
+            html: `<div class="text-slate-300">total ${entries.length * 4}</div>` + rows.join(''),
+            output: entries.join('\n'),
+            tip: wasDirAlias ? 'No Linux, o comando equivalente ao "dir" do Windows é "ls".' : null
+          };
+        }
+
+        const spans = entries.map(name => {
+          const child = node.children[name];
+          const cls = child.type === 'dir'
+            ? 'text-sky-400 font-bold'
+            : ((child.mode & 0o111) ? 'text-emerald-400 font-bold' : 'text-slate-200');
+          return `<span class="${cls}">${escapeHtml(name)}${child.type === 'dir' ? '/' : ''}</span>`;
+        });
+        return {
+          ok: true,
+          html: `<div class="flex flex-wrap gap-x-4 gap-y-1">${spans.join('')}</div>`,
+          output: entries.join('  '),
+          tip: wasDirAlias ? 'No Linux, o comando equivalente ao "dir" do Windows é "ls".' : null
+        };
+      }
+
+      function handleCd(params, effectiveUser) {
+        const target = params[0] || '~';
+        const abs = resolvePath(target);
+        const node = getNode(abs);
+        if (!node) {
+          return { ok: false, output: `bash: cd: ${target}: Arquivo ou diretório inexistente` };
+        }
+        if (node.type !== 'dir') {
+          return { ok: false, output: `bash: cd: ${target}: Não é um diretório` };
+        }
+        if (!hasPermission(node, 1, effectiveUser)) {
+          return { ok: false, output: `bash: cd: ${target}: Permissão negada (requer bit 'x' de travessia no diretório)` };
+        }
+        state.cwd = abs;
+        return { ok: true, output: '' };
+      }
+
+      function handleCat(params, effectiveUser, stdinText) {
+        if (params.length === 0) {
+          return stdinText !== null
+            ? { ok: true, output: stdinText }
+            : { ok: false, output: 'cat: falta operando de arquivo', tip: 'Exemplo: cat boas_vindas.txt' };
+        }
+        const outputs = [];
+        for (const arg of params) {
+          const abs = resolvePath(arg);
+          const node = getNode(abs);
+          if (!node) return { ok: false, output: `cat: ${arg}: Arquivo ou diretório inexistente` };
+          if (node.type === 'dir') return { ok: false, output: `cat: ${arg}: É um diretório` };
+          if (!hasPermission(node, 4, effectiveUser)) {
+            return {
+              ok: false,
+              output: `cat: ${arg}: Permissão negada`,
+              tip: `Este arquivo pertence a ${node.owner}:${node.group} (${formatOctal(node.mode)}). Tente ler com "sudo cat ${arg}".`
+            };
+          }
+          selectedInspectorPath = abs;
+          outputs.push(node.content);
+        }
+        return { ok: true, output: outputs.join('\n') };
+      }
+
+      function handleHeadTail(params, effectiveUser, stdinText, mode) {
+        let linesCount = 5;
+        let fileArg = null;
+        for (let i = 0; i < params.length; i++) {
+          if (params[i] === '-n' && params[i + 1]) {
+            linesCount = parseInt(params[i + 1], 10) || 5;
+            i++;
+          } else if (/^-\d+$/.test(params[i])) {
+            linesCount = parseInt(params[i].slice(1), 10) || 5;
+          } else {
+            fileArg = params[i];
+          }
+        }
+        let text = stdinText;
+        if (fileArg) {
+          const res = handleCat([fileArg], effectiveUser, null);
+          if (!res.ok) return res;
+          text = res.output;
+        }
+        if (text === null) return { ok: false, output: `${mode}: informe um arquivo` };
+        const arr = text.split('\n');
+        const sliced = mode === 'head' ? arr.slice(0, linesCount) : arr.slice(-linesCount);
+        return { ok: true, output: sliced.join('\n') };
+      }
+
+      function handleMkdir(params, effectiveUser) {
+        const targets = params.filter(p => !p.startsWith('-'));
+        if (targets.length === 0) {
+          return { ok: false, output: 'mkdir: falta operando', tip: 'Exemplo: mkdir estudos' };
+        }
+        for (const t of targets) {
+          const abs = resolvePath(t);
+          const { parent, name } = getParentAndName(abs);
+          if (!parent || parent.type !== 'dir') {
+            return { ok: false, output: `mkdir: não foi possível criar o diretório '${t}': Diretório pai inexistente` };
+          }
+          if (!hasPermission(parent, 2, effectiveUser)) {
+            return { ok: false, output: `mkdir: não foi possível criar '${t}': Permissão negada` };
+          }
+          if (parent.children[name]) {
+            return { ok: false, output: `mkdir: não foi possível criar o diretório '${t}': Arquivo já existe` };
+          }
+          parent.children[name] = {
+            type: 'dir',
+            mode: 0o755,
+            owner: effectiveUser,
+            group: state.users[effectiveUser]?.groups[0] || effectiveUser,
+            mtime: getShortTime(),
+            children: {}
+          };
+          selectedInspectorPath = abs;
+        }
+        return { ok: true, output: '' };
+      }
+
+      function handleTouch(params, effectiveUser) {
+        if (params.length === 0) return { ok: false, output: 'touch: falta operando de arquivo' };
+        for (const t of params) {
+          const abs = resolvePath(t);
+          const { parent, name } = getParentAndName(abs);
+          if (!parent || parent.type !== 'dir') {
+            return { ok: false, output: `touch: não foi possível tocar '${t}': Diretório inexistente` };
+          }
+          if (parent.children[name]) {
+            parent.children[name].mtime = getShortTime();
+          } else {
+            if (!hasPermission(parent, 2, effectiveUser)) {
+              return { ok: false, output: `touch: não foi possível criar '${t}': Permissão negada` };
+            }
+            parent.children[name] = {
+              type: 'file',
+              mode: 0o644,
+              owner: effectiveUser,
+              group: state.users[effectiveUser]?.groups[0] || effectiveUser,
+              mtime: getShortTime(),
+              content: ''
+            };
+          }
+          selectedInspectorPath = abs;
+        }
+        return { ok: true, output: '' };
+      }
+
+      function handleRm(params, effectiveUser) {
+        const recursive = params.some(p => p.startsWith('-') && (p.includes('r') || p.includes('R')));
+        const targets = params.filter(p => !p.startsWith('-'));
+        if (targets.length === 0) return { ok: false, output: 'rm: falta operando' };
+
+        for (const t of targets) {
+          const abs = resolvePath(t);
+          if (abs === '/' || abs === '/home' || abs === '/home/estudante') {
+            return { ok: false, output: `rm: operação bloqueada por segurança para '${abs}'` };
+          }
+          const { parent, name } = getParentAndName(abs);
+          if (!parent || !parent.children[name]) {
+            return { ok: false, output: `rm: não foi possível remover '${t}': Arquivo ou diretório inexistente` };
+          }
+          const node = parent.children[name];
+          if (node.type === 'dir' && !recursive) {
+            return { ok: false, output: `rm: não foi possível remover '${t}': É um diretório`, tip: 'Para remover diretórios, utilize "rm -r nome_da_pasta".' };
+          }
+          if (!hasPermission(parent, 2, effectiveUser)) {
+            return { ok: false, output: `rm: não foi possível remover '${t}': Permissão negada` };
+          }
+          delete parent.children[name];
+        }
+        return { ok: true, output: '' };
+      }
+
+      function handleCpMv(params, effectiveUser, action) {
+        const args = params.filter(p => !p.startsWith('-'));
+        if (args.length < 2) return { ok: false, output: `${action}: informe origem e destino` };
+        const srcAbs = resolvePath(args[0]);
+        let dstAbs = resolvePath(args[1]);
+        const srcNode = getNode(srcAbs);
+        if (!srcNode) return { ok: false, output: `${action}: '${args[0]}': Arquivo ou diretório inexistente` };
+        if (!hasPermission(srcNode, 4, effectiveUser)) return { ok: false, output: `${action}: '${args[0]}': Permissão negada` };
+
+        const existingDst = getNode(dstAbs);
+        if (existingDst && existingDst.type === 'dir') {
+          dstAbs = (dstAbs === '/' ? '' : dstAbs) + '/' + srcAbs.split('/').pop();
+        }
+        const { parent: dstParent, name: dstName } = getParentAndName(dstAbs);
+        if (!dstParent || dstParent.type !== 'dir') return { ok: false, output: `${action}: destino inválido '${args[1]}'` };
+        if (!hasPermission(dstParent, 2, effectiveUser)) return { ok: false, output: `${action}: permissão negada no destino` };
+
+        dstParent.children[dstName] = JSON.parse(JSON.stringify(srcNode));
+        dstParent.children[dstName].mtime = getShortTime();
+        if (action === 'mv') {
+          const { parent: srcParent, name: srcName } = getParentAndName(srcAbs);
+          delete srcParent.children[srcName];
+        }
+        selectedInspectorPath = dstAbs;
+        return { ok: true, output: '' };
+      }
+
+      function handleGrep(params, effectiveUser, stdinText) {
+        const ignoreCase = params.includes('-i');
+        const cleanArgs = params.filter(p => !p.startsWith('-'));
+        if (cleanArgs.length === 0) {
+          return { ok: false, output: 'uso: grep [-i] <padrão> [arquivo]', tip: 'Exemplo: grep ERROR ~/projetos/app.log' };
+        }
+        const pattern = cleanArgs[0];
+        const fileArg = cleanArgs[1];
+        let content = stdinText;
+
+        if (fileArg) {
+          const catRes = handleCat([fileArg], effectiveUser, null);
+          if (!catRes.ok) return catRes;
+          content = catRes.output;
+        }
+        if (content === null) {
+          return { ok: false, output: 'grep: informe um arquivo ou utilize um pipe (|)' };
+        }
+
+        const regex = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), ignoreCase ? 'gi' : 'g');
+        const matched = content.split('\n').filter(line => regex.test(line));
+        if (matched.length === 0) {
+          return { ok: true, output: '(nenhuma correspondência encontrada)' };
+        }
+        const html = matched.map(line => {
+          const highlighted = escapeHtml(line).replace(
+            new RegExp(escapeHtml(pattern), ignoreCase ? 'gi' : 'g'),
+            m => `<span class="bg-rose-500/30 text-rose-300 font-bold px-0.5 rounded">${m}</span>`
+          );
+          return `<div>${highlighted}</div>`;
+        }).join('');
+        return { ok: true, html, output: matched.join('\n') };
+      }
+
+      function handleFind(params) {
+        const startPath = resolvePath(params[0] && !params[0].startsWith('-') ? params[0] : '.');
+        const nameIdx = params.indexOf('-name');
+        const nameFilter = nameIdx !== -1 ? params[nameIdx + 1] : null;
+        const startNode = getNode(startPath);
+        if (!startNode) return { ok: false, output: `find: '${startPath}': Arquivo ou diretório inexistente` };
+
+        const results = [];
+        function walk(node, path) {
+          const base = path.split('/').pop() || '/';
+          if (!nameFilter || matchWildcard(base, nameFilter)) {
+            results.push(path);
+          }
+          if (node.type === 'dir') {
+            for (const key of Object.keys(node.children).sort()) {
+              walk(node.children[key], (path === '/' ? '' : path) + '/' + key);
+            }
+          }
+        }
+        walk(startNode, startPath);
+        return { ok: true, output: results.join('\n') };
+      }
+
+      function matchWildcard(str, pattern) {
+        const re = new RegExp('^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$');
+        return re.test(str);
+      }
+
+      function handleChmod(params, effectiveUser) {
+        const args = params.filter(p => !p.startsWith('-') || /^-[rwx]+$/.test(p));
+        if (args.length < 2) {
+          return {
+            ok: false,
+            output: 'chmod: faltam operandos',
+            tip: 'Use: chmod <modo> <arquivo>. Exemplos: "chmod +x ~/scripts/backup.sh" ou "chmod 640 ~/documentos/relatorio.txt".'
+          };
+        }
+        const modeSpec = args[0];
+        const target = args[1];
+        const abs = resolvePath(target);
+        const node = getNode(abs);
+        if (!node) return { ok: false, output: `chmod: não foi possível acessar '${target}': Arquivo ou diretório inexistente` };
+
+        if (effectiveUser !== 'root' && node.owner !== effectiveUser) {
+          return {
+            ok: false,
+            output: `chmod: alterando permissões de '${target}': Operação não permitida`,
+            tip: `Apenas o dono (${node.owner}) ou root (sudo) podem mudar permissões deste arquivo.`
+          };
+        }
+
+        const newMode = computeNewMode(node.mode, modeSpec);
+        if (newMode === null) {
+          return {
+            ok: false,
+            output: `chmod: modo inválido: '${modeSpec}'`,
+            tip: 'Use modo octal (ex: 755, 640, 600) ou simbólico (ex: +x, u+rw, g-w, o-rwx).'
+          };
+        }
+        node.mode = newMode;
+        selectedInspectorPath = abs;
+        return {
+          ok: true,
+          html: `<div class="text-emerald-400">Permissões de <span class="text-sky-300">${escapeHtml(abs)}</span> atualizadas para <span class="font-bold text-amber-300">${formatMode(node.mode, node.type)}</span> (octal <span class="font-bold text-orange-400">${formatOctal(node.mode)}</span>).</div>`
+        };
+      }
+
+      function handleChown(params, effectiveUser) {
+        const args = params.filter(p => !p.startsWith('-'));
+        if (args.length < 2) {
+          return { ok: false, output: 'uso: chown <usuario>[:grupo] <arquivo>', tip: 'Exemplo: sudo chown maria:devs ~/documentos/relatorio.txt' };
+        }
+        if (effectiveUser !== 'root') {
+          return {
+            ok: false,
+            output: `chown: alterando o dono de '${args[1]}': Operação não permitida`,
+            tip: 'Alterar o dono de um arquivo exige privilégio administrativo. Use "sudo chown ...".'
+          };
+        }
+        const [newOwner, newGroup] = args[0].split(':');
+        if (newOwner && !state.users[newOwner]) {
+          return { ok: false, output: `chown: usuário inválido: '${newOwner}'`, tip: `Usuários existentes: ${Object.keys(state.users).join(', ')}` };
+        }
+        const abs = resolvePath(args[1]);
+        const node = getNode(abs);
+        if (!node) return { ok: false, output: `chown: não foi possível acessar '${args[1]}': Arquivo inexistente` };
+
+        if (newOwner) node.owner = newOwner;
+        if (newGroup) node.group = newGroup;
+        selectedInspectorPath = abs;
+        return {
+          ok: true,
+          html: `<div class="text-emerald-400">Propriedade de <span class="text-sky-300">${escapeHtml(abs)}</span> alterada para <span class="font-bold text-amber-300">${escapeHtml(node.owner)}:${escapeHtml(node.group)}</span>.</div>`
+        };
+      }
+
+      function handleChgrp(params, effectiveUser) {
+        if (params.length < 2) return { ok: false, output: 'uso: chgrp <grupo> <arquivo>' };
+        const abs = resolvePath(params[1]);
+        const node = getNode(abs);
+        if (!node) return { ok: false, output: `chgrp: '${params[1]}': Arquivo inexistente` };
+        if (effectiveUser !== 'root' && node.owner !== effectiveUser) {
+          return { ok: false, output: `chgrp: operação não permitida (use sudo)` };
+        }
+        node.group = params[0];
+        selectedInspectorPath = abs;
+        return { ok: true, output: `Grupo de ${abs} alterado para ${node.group}.` };
+      }
+
+      function handleScriptExecution(cmdPath, effectiveUser) {
+        const abs = resolvePath(cmdPath);
+        const node = getNode(abs);
+        if (!node) {
+          return { ok: false, output: `bash: ${cmdPath}: Arquivo ou diretório inexistente` };
+        }
+        if (node.type === 'dir') {
+          return { ok: false, output: `bash: ${cmdPath}: É um diretório` };
+        }
+        if (!hasPermission(node, 1, effectiveUser)) {
+          return {
+            ok: false,
+            output: `bash: ${cmdPath}: Permissão negada`,
+            tip: `Este script está com permissão ${formatMode(node.mode, 'file')} (sem o bit 'x' de execução). Conceda permissão com: chmod +x ${cmdPath}`
+          };
+        }
+
+        // Executa linhas echo simuladas dentro do shell script
+        const lines = (node.content || '').split('\n');
+        const out = [];
+        for (const line of lines) {
+          const l = line.trim();
+          if (!l || l.startsWith('#')) continue;
+          if (l.startsWith('echo ')) {
+            out.push(l.slice(5).replace(/^["']|["']$/g, ''));
+          } else {
+            out.push(`[exec] ${l}`);
+          }
+        }
+        state.executedScripts.add(abs);
+        return {
+          ok: true,
+          executedScript: abs,
+          html: `<div class="bg-emerald-950/35 border-l-2 border-emerald-400 pl-3 py-1.5 my-1 text-emerald-300 space-y-0.5">${out.map(o => `<div>${escapeHtml(o)}</div>`).join('')}</div>`
+        };
+      }
+
+      function handleId(params, effectiveUser) {
+        const target = params[0] || effectiveUser;
+        const u = state.users[target];
+        if (!u) return { ok: false, output: `id: '${target}': usuário inexistente` };
+        const grpList = u.groups.map((g, i) => `${u.gid + i}(${g})`).join(',');
+        return { ok: true, output: `uid=${u.uid}(${target}) gid=${u.gid}(${u.groups[0]}) grupos=${grpList}` };
+      }
+
+      function handleGroups(params, effectiveUser) {
+        const target = params[0] || effectiveUser;
+        const u = state.users[target];
+        if (!u) return { ok: false, output: `groups: '${target}': usuário inexistente` };
+        return { ok: true, output: `${target} : ${u.groups.join(' ')}` };
+      }
+
+      function handleSu(params) {
+        const target = params[0] || 'root';
+        if (!state.users[target]) {
+          return { ok: false, output: `su: usuário ${target} não existe`, tip: `Usuários disponíveis: ${Object.keys(state.users).join(', ')}` };
+        }
+        state.userStack.push(state.currentUser);
+        state.currentUser = target;
+        return {
+          ok: true,
+          html: `<div class="text-sky-300">Sessão alterada para o usuário <span class="font-bold text-emerald-400">${escapeHtml(target)}</span>. (Digite <code class="text-amber-300">exit</code> para retornar ao usuário anterior)</div>`
+        };
+      }
+
+      function handleExit() {
+        if (state.userStack.length > 0) {
+          const prev = state.userStack.pop();
+          state.currentUser = prev;
+          return { ok: true, output: `logout\nRetornou para a sessão de ${prev}.` };
+        }
+        return { ok: true, output: 'Você já está na sessão principal (estudante).' };
+      }
+
+      function handleUseradd(params, effectiveUser) {
+        if (effectiveUser !== 'root') {
+          return { ok: false, output: 'useradd: Permissão negada (use sudo useradd <nome>)' };
+        }
+        const name = params.find(p => !p.startsWith('-'));
+        if (!name) return { ok: false, output: 'uso: sudo useradd <novo_usuario>' };
+        if (state.users[name]) return { ok: false, output: `useradd: usuário '${name}' já existe` };
+        const uid = 1000 + Object.keys(state.users).length;
+        state.users[name] = { uid, gid: uid, groups: [name], home: `/home/${name}`, shell: '/bin/bash' };
+        state.fs.children.home.children[name] = {
+          type: 'dir', mode: 0o750, owner: name, group: name, mtime: getShortTime(), children: {}
+        };
+        const passwd = getNode('/etc/passwd');
+        if (passwd) passwd.content += `\n${name}:x:${uid}:${uid}:${name}:/home/${name}:/bin/bash`;
+        return { ok: true, output: `Usuário '${name}' (UID ${uid}) criado com sucesso e registrado em /etc/passwd.` };
+      }
+
+      /* --- MEMÓRIA, DISCO E PROCESSOS --- */
+
+      function getUsedRamMB() {
+        const procSum = state.processes.reduce((acc, p) => acc + p.memMB, 0);
+        return procSum + 410; // kernel + buffers base
+      }
+
+      function getCpuLoad() {
+        return Math.min(99.5, state.processes.reduce((acc, p) => acc + p.cpu, 0));
+      }
+
+      function handleFree(params) {
+        const human = params.includes('-h');
+        const used = getUsedRamMB();
+        const buff = 680;
+        const free = Math.max(256, TOTAL_RAM_MB - used - buff);
+        const avail = free + 480;
+
+        if (human) {
+          const fmt = mb => (mb >= 1024 ? (mb / 1024).toFixed(1) + 'Gi' : mb + 'Mi');
+          const out = [
+            '               total        usada        livre   compart.  buff/cache  disponível',
+            `Mem:           ${fmt(TOTAL_RAM_MB).padEnd(11)} ${fmt(used).padEnd(12)} ${fmt(free).padEnd(12)} 124Mi      ${fmt(buff).padEnd(11)} ${fmt(avail)}`,
+            'Swap:          2.0Gi          0B        2.0Gi'
+          ].join('\n');
+          return { ok: true, output: out };
+        }
+        const out = [
+          '               total        usada        livre   compart.  buff/cache  disponível',
+          `Mem:         ${String(TOTAL_RAM_MB * 1024).padEnd(12)} ${String(used * 1024).padEnd(12)} ${String(free * 1024).padEnd(12)} 126976     ${String(buff * 1024).padEnd(11)} ${avail * 1024}`,
+          'Swap:        2097152            0      2097152'
+        ].join('\n');
+        return { ok: true, output: out };
+      }
+
+      function handleDf(params) {
+        const human = params.includes('-h');
+        const out = human
+          ? [
+              'Sist. Arq.      Tam. Usado Disp. Uso% Montado em',
+              '/dev/nvme0n1p2   50G   14G   34G  30% /',
+              'tmpfs           4,0G  1,2M  4,0G   1% /dev/shm',
+              '/dev/nvme0n1p1  512M   48M  464M  10% /boot/efi',
+              '/dev/sdb1       200G   62G  138G  31% /home'
+            ].join('\n')
+          : [
+              'Sist. Arq.     Blocos-1K    Usado Disponível Uso% Montado em',
+              '/dev/nvme0n1p2  52428800 14680064   35651584  30% /',
+              '/dev/sdb1      209715200 65011712  144703488  31% /home'
+            ].join('\n');
+        return { ok: true, output: out };
+      }
+
+      function handleDu(params) {
+        const target = params.find(p => !p.startsWith('-')) || '.';
+        const abs = resolvePath(target);
+        const node = getNode(abs);
+        if (!node) return { ok: false, output: `du: não foi possível acessar '${target}': Inexistente` };
+        return { ok: true, output: `24K\t${target}` };
+      }
+
+      function handlePs() {
+        const header = 'USER       PID  %CPU %MEM    RSS STAT COMMAND';
+        const rows = state.processes.map(p => {
+          const memPct = ((p.memMB / TOTAL_RAM_MB) * 100).toFixed(1);
+          const highlight = p.cpu > 50 ? 'text-rose-400 font-bold' : 'text-slate-200';
+          const line = `${p.user.padEnd(10)} ${String(p.pid).padStart(4)} ${p.cpu.toFixed(1).padStart(5)} ${memPct.padStart(4)} ${String(p.memMB * 1024).padStart(7)} ${p.stat.padEnd(4)} ${p.cmd}`;
+          return `<div class="whitespace-pre ${highlight}">${escapeHtml(line)}</div>`;
+        });
+        return {
+          ok: true,
+          html: `<div class="whitespace-pre text-sky-400 font-bold">${header}</div>` + rows.join(''),
+          output: [header, ...state.processes.map(p => `${p.user} ${p.pid} ${p.cpu} ${p.cmd}`)].join('\n')
+        };
+      }
+
+      function handleTop() {
+        const cpu = getCpuLoad().toFixed(1);
+        const used = getUsedRamMB();
+        const topHeader = `top - ${new Date().toTimeString().slice(0, 8)} up 3 days, 1 user, load average: ${(cpu / 100).toFixed(2)}\nTarefas: ${state.processes.length} total, 1 rodando | %Cpu(s): ${cpu}% us | MiB Mem: ${TOTAL_RAM_MB} total, ${used} usada`;
+        const psRes = handlePs();
+        return {
+          ok: true,
+          html: `<pre class="text-emerald-300 text-[11px] mb-1">${escapeHtml(topHeader)}</pre>` + psRes.html
+        };
+      }
+
+      function handleKill(params, effectiveUser) {
+        const pidStr = params.find(p => /^\d+$/.test(p));
+        if (!pidStr) {
+          return { ok: false, output: 'uso: kill [-9] <PID>', tip: 'Veja o PID com "ps aux". Ex: kill -9 6660' };
+        }
+        const pid = parseInt(pidStr, 10);
+        const idx = state.processes.findIndex(p => p.pid === pid);
+        if (idx === -1) {
+          return { ok: false, output: `bash: kill: (${pid}) - Processo inexistente` };
+        }
+        const proc = state.processes[idx];
+        if (pid === 1) {
+          return { ok: false, output: 'kill: (1) - Não é permitido encerrar o processo init/systemd (PID 1).' };
+        }
+        if (effectiveUser !== 'root' && proc.user !== effectiveUser) {
+          return { ok: false, output: `bash: kill: (${pid}) - Operação não permitida`, tip: `Este processo pertence a ${proc.user}. Use "sudo kill ${pid}".` };
+        }
+        state.processes.splice(idx, 1);
+        return {
+          ok: true,
+          html: `<div class="text-emerald-400">Sinal SIGKILL/SIGTERM enviado ao PID <span class="font-bold">${pid}</span> (${escapeHtml(proc.cmd)}). Memória e CPU liberadas!</div>`
+        };
+      }
+
+      /* --- REDES & PROTOCOLOS (EDITAL) --- */
+
+      function handleIp() {
+        const out = [
+          '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN',
+          '    inet 127.0.0.1/8 scope host lo',
+          '    inet6 ::1/128 scope host',
+          '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP',
+          '    link/ether 02:42:ac:11:00:02 brd ff:ff:ff:ff:ff:ff',
+          '    inet 192.168.1.50/24 brd 192.168.1.255 scope global dynamic eth0 (DHCP)',
+          '    inet6 fe80::42:acff:fe11:2/64 scope link'
+        ].join('\n');
+        return { ok: true, output: out };
+      }
+
+      function handleSs() {
+        const out = [
+          'Netid  State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port  Serviço',
+          'tcp    LISTEN  0      128     0.0.0.0:22           0.0.0.0:*          sshd (SSH)',
+          'tcp    LISTEN  0      511     0.0.0.0:80           0.0.0.0:*          nginx (HTTP)',
+          'tcp    LISTEN  0      511     0.0.0.0:443          0.0.0.0:*          nginx (HTTPS/HTTP2)',
+          'tcp    LISTEN  0      128     127.0.0.1:5432       0.0.0.0:*          postgres',
+          'udp    UNCONN  0      0       127.0.0.53:53        0.0.0.0:*          systemd-resolved (DNS)'
+        ].join('\n');
+        return { ok: true, output: out };
+      }
+
+      function handlePing(params) {
+        const host = params.find(p => !p.startsWith('-'));
+        if (!host) return { ok: false, output: 'uso: ping <host_ou_ip>', tip: 'Exemplo: ping google.com ou ping 8.8.8.8' };
+        const ip = host === '8.8.8.8' ? '8.8.8.8' : (host === 'localhost' ? '127.0.0.1' : '142.250.219.14');
+        const out = [
+          `PING ${host} (${ip}) 56(84) bytes de dados.`,
+          `64 bytes de ${ip}: icmp_seq=1 ttl=57 tempo=12.4 ms`,
+          `64 bytes de ${ip}: icmp_seq=2 ttl=57 tempo=11.9 ms`,
+          `64 bytes de ${ip}: icmp_seq=3 ttl=57 tempo=12.1 ms`,
+          `--- ${host} estatísticas de ping ---`,
+          `3 pacotes transmitidos, 3 recebidos, 0% perda de pacote, tempo 2003ms`
+        ].join('\n');
+        return { ok: true, output: out };
+      }
+
+      function handleDns(cmd, params) {
+        const domain = params.find(p => !p.startsWith('-'));
+        if (!domain) return { ok: false, output: `uso: ${cmd} <dominio>`, tip: `Exemplo: ${cmd} google.com` };
+        if (cmd === 'nslookup') {
+          return {
+            ok: true,
+            output: `Servidor:\t1.1.1.1\nEndereço:\t1.1.1.1#53\n\nResposta não autoritativa:\nNome:\t${domain}\nEndereço: 142.250.219.14\nNome:\t${domain}\nEndereço: 2800:3f0:4001:81d::200e`
+          };
+        }
+        return {
+          ok: true,
+          output: `; <<>> DiG 9.18 <<>> ${domain}\n;; ANSWER SECTION:\n${domain}.\t\t299\tIN\tA\t142.250.219.14\n${domain}.\t\t299\tIN\tAAAA\t2800:3f0:4001:81d::200e\n;; Query time: 14 msec\n;; SERVER: 1.1.1.1#53(1.1.1.1) (UDP)`
+        };
+      }
+
+      function handleCurl(params) {
+        const url = params.find(p => !p.startsWith('-'));
+        if (!url) return { ok: false, output: 'uso: curl [-I] <url>', tip: 'Exemplo: curl -I https://linuxlab.local' };
+        return {
+          ok: true,
+          output: `HTTP/2 200 OK\nserver: nginx/1.26.0 (LinuxLab)\ncontent-type: text/html; charset=UTF-8\nstrict-transport-security: max-age=31536000\nx-protocol: HTTP/2 over TLS 1.3`
+        };
+      }
+
+      function handleSsh(params) {
+        const target = params.find(p => !p.startsWith('-'));
+        if (!target) return { ok: false, output: 'uso: ssh usuario@host', tip: 'Exemplo: ssh admin@192.168.1.50' };
+        return {
+          ok: true,
+          html: `<div class="text-purple-300">Conectando via protocolo <span class="font-bold">SSH (porta 22/TCP, criptografia Ed25519)</span> a <span class="text-white font-bold">${escapeHtml(target)}</span>...<br/><span class="text-emerald-400">✔ Handshake criptográfico validado! Túnel seguro estabelecido (simulação).</span></div>`
+        };
+      }
+
+      /* -------------------------------------------------------------------
+       * 6. SISTEMA DE MISSÕES, TOASTS E PROGRESSO
+       * ------------------------------------------------------------------- */
+
+      function evaluateMissions(ctx) {
+        let newlyCompleted = [];
+        for (const m of MISSIONS) {
+          if (!state.completedMissions.has(m.id)) {
+            try {
+              if (m.check(ctx)) {
+                state.completedMissions.add(m.id);
+                newlyCompleted.push(m);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (newlyCompleted.length > 0) {
+          playSuccessChime();
+          for (const m of newlyCompleted) {
+            showToast(`🎉 Missão ${m.id} concluída! (+${m.xp} XP)`, m.title);
+          }
+          // Avança automaticamente para a próxima missão pendente
+          const next = MISSIONS.find(m => !state.completedMissions.has(m.id));
+          if (next) {
+            state.activeMissionId = next.id;
+            hintStage = 0;
+          } else {
+            showToast('🏆 Parabéns! Trilha 100% Concluída!', 'Você completou todas as 15 missões práticas do LinuxLab OS!');
+          }
+        }
+      }
+
+      function showToast(title, subtitle) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto bg-slate-900/95 border border-emerald-500/50 rounded-2xl p-3.5 shadow-2xl flex items-start gap-3 transition-all duration-300';
+        el.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold shrink-0">✓</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-emerald-300">${escapeHtml(title)}</div>
+            <div class="text-xs text-slate-300 mt-0.5">${escapeHtml(subtitle)}</div>
+          </div>
+        `;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 4200);
+      }
+
+      /* -------------------------------------------------------------------
+       * 7. RENDERIZAÇÃO DA INTERFACE (TERMINAL, MISSÕES, VFS, MONITOR)
+       * ------------------------------------------------------------------- */
+
+      function getShortCwd() {
+        const home = getUserHome(state.currentUser);
+        if (state.cwd === home) return '~';
+        if (state.cwd.startsWith(home + '/')) return '~' + state.cwd.slice(home.length);
+        return state.cwd;
+      }
+
+      function renderPromptHtml() {
+        const userColor = state.currentUser === 'root' ? 'text-rose-400' : (state.currentUser === 'maria' ? 'text-purple-400' : 'text-emerald-400');
+        const symbol = state.currentUser === 'root' ? '#' : '$';
+        return `<span class="${userColor}">${escapeHtml(state.currentUser)}@linuxlab</span><span class="text-slate-500">:</span><span class="text-sky-400">${escapeHtml(getShortCwd())}</span><span class="text-slate-200 ml-0.5">${symbol}</span>`;
+      }
+
+      function appendTerminalHtml(html) {
+        const out = document.getElementById('terminal-output');
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+        out.appendChild(wrapper);
+      }
+
+      function appendTerminalText(text, colorClass = 'text-slate-200') {
+        const out = document.getElementById('terminal-output');
+        const pre = document.createElement('pre');
+        pre.className = `${colorClass} whitespace-pre-wrap break-words font-mono text-xs sm:text-[13px]`;
+        pre.textContent = text;
+        out.appendChild(pre);
+      }
+
+      function scrollTerminalBottom() {
+        const out = document.getElementById('terminal-output');
+        out.scrollTop = out.scrollHeight;
+      }
+
+      function refreshAllUI() {
+        // 1. Prompt & Barra Superior
+        document.getElementById('terminal-prompt').innerHTML = renderPromptHtml();
+        document.getElementById('terminal-window-title').textContent = `bash — ${state.currentUser}@linuxlab: ${getShortCwd()}`;
+        document.getElementById('header-user-text').textContent = `${state.currentUser}@linuxlab`;
+        document.getElementById('vfs-cwd-pill').textContent = state.cwd;
+
+        // 2. Progresso & XP
+        const doneCount = state.completedMissions.size;
+        const pct = Math.round((doneCount / MISSIONS.length) * 100);
+        document.getElementById('progress-text').textContent = `${doneCount}/${MISSIONS.length}`;
+        document.getElementById('progress-bar').style.width = `${pct}%`;
+
+        let totalXp = 0;
+        MISSIONS.forEach(m => { if (state.completedMissions.has(m.id)) totalXp += m.xp; });
+        document.getElementById('xp-badge').textContent = `${totalXp} XP`;
+
+        // 3. Banner da Missão Ativa
+        renderActiveMissionBanner();
+
+        // 4. Lista de Missões
+        renderMissionsList();
+
+        // 5. Árvore de Arquivos (Live VFS) e Inspetor
+        renderVfsTree();
+        renderVfsInspector();
+
+        // 6. Monitor de CPU / RAM / Processos
+        renderSystemMonitor();
+      }
+
+      function renderActiveMissionBanner() {
+        const m = MISSIONS.find(x => x.id === state.activeMissionId) || MISSIONS[0];
+        const isDone = state.completedMissions.has(m.id);
+        const badge = document.getElementById('banner-mission-badge');
+        badge.textContent = isDone ? `Missão ${m.id} · Concluída ✓` : `Missão ${m.id} de ${MISSIONS.length}`;
+        badge.className = isDone
+          ? 'px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold uppercase tracking-wider'
+          : 'px-2 py-0.5 rounded-md bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-bold uppercase tracking-wider';
+
+        document.getElementById('banner-mission-title').textContent = m.title;
+        document.getElementById('banner-mission-desc').textContent = m.desc;
+
+        const hintBox = document.getElementById('hint-box');
+        const hintCmdWrap = document.getElementById('hint-command-wrap');
+        const btnMore = document.getElementById('btn-more-hint');
+
+        if (hintStage === 0) {
+          hintBox.classList.add('hidden');
+        } else {
+          hintBox.classList.remove('hidden');
+          document.getElementById('hint-text').textContent = m.hint;
+          document.getElementById('hint-command').textContent = m.example;
+          if (hintStage >= 2) {
+            hintCmdWrap.classList.remove('hidden');
+            btnMore.classList.add('hidden');
+          } else {
+            hintCmdWrap.classList.add('hidden');
+            btnMore.classList.remove('hidden');
+          }
+        }
+      }
+
+      function renderMissionsList() {
+        const container = document.getElementById('missions-list');
+        const grouped = {};
+        for (const m of MISSIONS) {
+          if (!grouped[m.module]) grouped[m.module] = [];
+          grouped[m.module].push(m);
+        }
+
+        container.innerHTML = Object.entries(grouped).map(([modName, items]) => {
+          const cards = items.map(m => {
+            const done = state.completedMissions.has(m.id);
+            const active = state.activeMissionId === m.id;
+            const borderClass = active
+              ? 'border-orange-500/70 bg-orange-950/20'
+              : (done ? 'border-emerald-800/60 bg-emerald-950/15' : 'border-slate-800 bg-slate-950/50 hover:border-slate-700');
+
+            return `
+              <button data-select-mission="${m.id}" type="button" class="w-full text-left p-3 rounded-xl border ${borderClass} transition flex items-start gap-3">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${done ? 'bg-emerald-500/20 text-emerald-400' : (active ? 'bg-orange-500 text-white' : 'bg-slate-800 text-slate-400')}">
+                  ${done ? '✓' : m.id}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold ${done ? 'text-emerald-300' : 'text-slate-100'}">${escapeHtml(m.title)}</span>
+                    <span class="text-[10px] font-mono ${done ? 'text-emerald-400' : 'text-slate-500'} shrink-0">+${m.xp} XP</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${escapeHtml(m.desc)}</p>
+                </div>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <div class="space-y-2">
+              <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">${escapeHtml(modName)}</h4>
+              <div class="space-y-2">${cards}</div>
+            </div>
+          `;
+        }).join('');
+
+        // Eventos para selecionar missão
+        container.querySelectorAll('[data-select-mission]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeMissionId = parseInt(btn.getAttribute('data-select-mission'), 10);
+            hintStage = 0;
+            refreshAllUI();
+            if (window.innerWidth < 1024) {
+              setMobileView('terminal');
+            }
+            document.getElementById('terminal-input').focus();
+          });
+        });
+      }
+
+      function renderVfsTree() {
+        const container = document.getElementById('vfs-tree');
+        const lines = [];
+
+        function walk(node, path, depth) {
+          const name = path === '/' ? '/' : path.split('/').pop();
+          const isSelected = selectedInspectorPath === path;
+          const isCwd = state.cwd === path;
+          const indent = depth * 14;
+          const icon = node.type === 'dir' ? '📁' : ((node.mode & 0o111) ? '⚡' : '📄');
+          const modeTxt = formatMode(node.mode, node.type);
+
+          lines.push(`
+            <button data-vfs-path="${escapeHtml(path)}" type="button"
+              style="padding-left: ${indent + 8}px"
+              class="w-full text-left py-1 pr-2 rounded-lg flex items-center justify-between gap-2 transition ${isSelected ? 'bg-indigo-600/30 border border-indigo-500/40' : 'hover:bg-slate-800/70'}">
+              <span class="truncate flex items-center gap-1.5">
+                <span>${icon}</span>
+                <span class="${node.type === 'dir' ? 'text-sky-300 font-semibold' : 'text-slate-200'}">${escapeHtml(name)}</span>
+                ${isCwd ? '<span class="text-[9px] bg-orange-500/25 text-orange-300 px-1.5 rounded font-sans font-bold">atual</span>' : ''}
+              </span>
+              <span class="text-[10px] text-slate-500 shrink-0 hidden sm:inline">
+                <span class="text-amber-300/80">${modeTxt}</span> ${escapeHtml(node.owner)}
+              </span>
+            </button>
+          `);
+
+          if (node.type === 'dir') {
+            for (const key of Object.keys(node.children).sort()) {
+              walk(node.children[key], (path === '/' ? '' : path) + '/' + key, depth + 1);
+            }
+          }
+        }
+
+        walk(state.fs, '/', 0);
+        container.innerHTML = lines.join('');
+
+        container.querySelectorAll('[data-vfs-path]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedInspectorPath = btn.getAttribute('data-vfs-path');
+            renderVfsTree();
+            renderVfsInspector();
+          });
+        });
+      }
+
+      function renderVfsInspector() {
+        const node = getNode(selectedInspectorPath) || getNode('/home/estudante/boas_vindas.txt');
+        if (!node) return;
+        document.getElementById('insp-type').textContent = node.type === 'dir' ? 'diretório' : 'arquivo';
+        document.getElementById('insp-path').textContent = selectedInspectorPath;
+        document.getElementById('insp-owner').textContent = `${node.owner}:${node.group}`;
+        document.getElementById('insp-sym').textContent = formatMode(node.mode, node.type);
+        document.getElementById('insp-oct').textContent = formatOctal(node.mode);
+
+        const contentEl = document.getElementById('insp-content');
+        if (node.type === 'dir') {
+          contentEl.textContent = `Diretório contendo ${Object.keys(node.children).length} item(ns).`;
+          contentEl.className = 'font-mono text-[11px] text-slate-400';
+        } else if (!hasPermission(node, 4, state.currentUser)) {
+          contentEl.textContent = `🔒 Acesso negado para o usuário atual (${state.currentUser}). Use sudo no terminal para ler.`;
+          contentEl.className = 'font-mono text-[11px] text-rose-400';
+        } else {
+          contentEl.textContent = node.content || '(arquivo vazio)';
+          contentEl.className = 'font-mono text-[11px] text-slate-300 whitespace-pre-wrap break-words max-h-28 overflow-y-auto';
+        }
+      }
+
+      function renderSystemMonitor() {
+        const cpu = getCpuLoad();
+        const usedRam = getUsedRamMB();
+        const ramPct = Math.min(100, Math.round((usedRam / TOTAL_RAM_MB) * 100));
+        const usedGB = (usedRam / 1024).toFixed(1);
+
+        // Barra superior
+        const hCpu = document.getElementById('header-cpu');
+        hCpu.textContent = `${cpu.toFixed(0)}%`;
+        hCpu.className = cpu > 60 ? 'font-semibold text-rose-400' : 'font-semibold text-emerald-400';
+        document.getElementById('header-ram').textContent = `${usedGB}/8.0G`;
+
+        // Aba monitor
+        document.getElementById('mon-cpu-val').textContent = `${cpu.toFixed(1)}%`;
+        const cpuBar = document.getElementById('mon-cpu-bar');
+        cpuBar.style.width = `${Math.min(100, cpu)}%`;
+        cpuBar.className = cpu > 60 ? 'h-full bg-rose-500 rounded-full transition-all duration-500' : 'h-full bg-emerald-500 rounded-full transition-all duration-500';
+        const heavyProc = state.processes.find(p => p.cpu > 50);
+        document.getElementById('mon-cpu-note').textContent = heavyProc
+          ? `Alerta: processo PID ${heavyProc.pid} (${heavyProc.user}) consumindo muita CPU!`
+          : 'Sistema saudável e estabilizado ✓';
+        document.getElementById('mon-cpu-note').className = heavyProc ? 'text-[11px] text-rose-400' : 'text-[11px] text-emerald-400';
+
+        document.getElementById('mon-ram-val').textContent = `${usedGB} GB (${ramPct}%)`;
+        document.getElementById('mon-ram-bar').style.width = `${ramPct}%`;
+
+        document.getElementById('mon-proc-count').textContent = `${state.processes.length} rodando`;
+        const tbody = document.getElementById('mon-proc-tbody');
+        tbody.innerHTML = state.processes.map(p => {
+          const danger = p.cpu > 50 ? 'text-rose-400 font-bold bg-rose-950/25' : '';
+          return `
+            <tr class="${danger}">
+              <td class="py-1.5 pr-2">${p.pid}</td>
+              <td class="py-1.5 pr-2">${escapeHtml(p.user)}</td>
+              <td class="py-1.5 pr-2">${p.cpu.toFixed(1)}%</td>
+              <td class="py-1.5 pr-2">${p.memMB}M</td>
+              <td class="py-1.5 truncate max-w-[140px]">${escapeHtml(p.cmd)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      /* -------------------------------------------------------------------
+       * 8. AUTOCOMPLETAR COM TAB (COMANDOS E ARQUIVOS/DIRETÓRIOS)
+       * ------------------------------------------------------------------- */
+      const KNOWN_COMMANDS = [
+        'ls', 'cd', 'pwd', 'cat', 'head', 'tail', 'echo', 'mkdir', 'touch', 'rm', 'cp', 'mv',
+        'grep', 'find', 'chmod', 'chown', 'chgrp', 'sudo', 'su', 'exit', 'whoami', 'id',
+        'groups', 'useradd', 'free', 'df', 'du', 'ps', 'top', 'kill', 'uptime', 'uname',
+        'ip', 'ss', 'netstat', 'ping', 'dig', 'nslookup', 'curl', 'ssh', 'clear', 'help', 'history'
+      ];
+
+      function handleTabAutocomplete() {
+        const input = document.getElementById('terminal-input');
+        const val = input.value;
+        const parts = val.split(' ');
+        const last = parts[parts.length - 1];
+
+        if (parts.length === 1 && !last.includes('/')) {
+          const matches = KNOWN_COMMANDS.filter(c => c.startsWith(last));
+          if (matches.length === 1) {
+            input.value = matches[0] + ' ';
+          } else if (matches.length > 1) {
+            appendTerminalText(matches.join('   '), 'text-slate-400');
+            scrollTerminalBottom();
+          }
+          return;
+        }
+
+        // Autocompletar caminho/arquivo
+        const slashIdx = last.lastIndexOf('/');
+        const dirPart = slashIdx === -1 ? '' : last.slice(0, slashIdx + 1);
+        const prefix = slashIdx === -1 ? last : last.slice(slashIdx + 1);
+        const searchDirPath = dirPart ? resolvePath(dirPart) : state.cwd;
+        const dirNode = getNode(searchDirPath);
+        if (!dirNode || dirNode.type !== 'dir') return;
+
+        const matches = Object.keys(dirNode.children).filter(k => k.startsWith(prefix));
+        if (matches.length === 1) {
+          const chosen = matches[0];
+          const isDir = dirNode.children[chosen].type === 'dir';
+          parts[parts.length - 1] = dirPart + chosen + (isDir ? '/' : '');
+          input.value = parts.join(' ');
+        } else if (matches.length > 1) {
+          appendTerminalText(matches.join('   '), 'text-sky-300/80');
+          scrollTerminalBottom();
+        }
+      }
+
+      /* -------------------------------------------------------------------
+       * 9. CALCULADORA VISUAL DE PERMISSÕES CHMOD
+       * ------------------------------------------------------------------- */
+      function updateChmodCalculator() {
+        const vals = { u: 0, g: 0, o: 0 };
+        document.querySelectorAll('.chmod-cb').forEach(cb => {
+          if (cb.checked) {
+            const [who, num] = cb.getAttribute('data-perm').split('-');
+            vals[who] += parseInt(num, 10);
+          }
+        });
+        document.getElementById('chmod-u-num').textContent = vals.u;
+        document.getElementById('chmod-g-num').textContent = vals.g;
+        document.getElementById('chmod-o-num').textContent = vals.o;
+
+        const oct = `${vals.u}${vals.g}${vals.o}`;
+        const mode = parseInt(oct, 8);
+        document.getElementById('chmod-result-sym').textContent = formatMode(mode, 'file');
+        document.getElementById('chmod-result-cmd').textContent = `chmod ${oct} arquivo`;
+      }
+
+      /* -------------------------------------------------------------------
+       * 10. NAVEGAÇÃO DE ABAS (DESKTOP E MOBILE) & EVENT LISTENERS
+       * ------------------------------------------------------------------- */
+      function setSideTab(tabName) {
+        activeSideTab = tabName;
+        ['missions', 'files', 'monitor'].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        });
+        document.querySelectorAll('.side-tab').forEach(btn => {
+          const isAct = btn.getAttribute('data-side-tab') === tabName;
+          btn.className = isAct
+            ? 'side-tab py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 text-orange-400 shadow border border-slate-700/80 transition'
+            : 'side-tab py-2 px-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        });
+      }
+
+      function setMobileView(view) {
+        activeMobileView = view;
+        const termPanel = document.getElementById('panel-terminal');
+        const sidePanel = document.getElementById('panel-sidebar');
+
+        if (window.innerWidth < 1024) {
+          if (view === 'terminal') {
+            termPanel.classList.remove('hidden');
+            sidePanel.classList.add('hidden');
+            sidePanel.classList.remove('flex');
+          } else {
+            termPanel.classList.add('hidden');
+            sidePanel.classList.remove('hidden');
+            sidePanel.classList.add('flex');
+            setSideTab(view);
+          }
+        } else {
+          termPanel.classList.remove('hidden');
+          sidePanel.classList.remove('hidden');
+          sidePanel.classList.add('flex');
+        }
+
+        document.querySelectorAll('.mobile-tab').forEach(btn => {
+          const isAct = btn.getAttribute('data-mobile-view') === view;
+          btn.className = isAct
+            ? 'mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-orange-600 text-white shadow transition'
+            : 'mobile-tab flex-1 min-w-[90px] py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 transition';
+        });
+      }
+
+      function printBootBanner() {
+        const out = document.getElementById('terminal-output');
+        out.innerHTML = '';
+        appendTerminalHtml(`
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 mb-2 space-y-1">
+            <div class="text-orange-400 font-bold">LinuxLab OS 24.04 LTS (GNU/Linux 6.8.0-generic x86_64)</div>
+            <div class="text-slate-400 text-[11px]">
+              Simulador interativo de Shell, Permissões (rwx), Memória, Processos e Redes TCP/IP.
+            </div>
+            <div class="text-emerald-400/90 text-[11px]">
+              ▸ Siga a <span class="font-bold text-white">Missão 1</span> acima ou digite <code class="bg-slate-950 px-1.5 py-0.5 rounded text-amber-300">help</code> para explorar livremente.
+            </div>
+          </div>
+        `);
+      }
+
+      function initSystem() {
+        state = createInitialState();
+        selectedInspectorPath = '/home/estudante/boas_vindas.txt';
+        hintStage = 0;
+        printBootBanner();
+        refreshAllUI();
+        document.getElementById('terminal-input').focus();
+      }
+
+      function updateClock() {
+        const now = new Date();
+        document.getElementById('system-clock').textContent =
+          now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      // Inicialização dos Eventos DOM
+      window.addEventListener('DOMContentLoaded', () => {
+        initSystem();
+        updateClock();
+        setInterval(updateClock, 15000);
+
+        const termForm = document.getElementById('terminal-form');
+        const termInput = document.getElementById('terminal-input');
+
+        termForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = termInput.value;
+          termInput.value = '';
+          executeCommandLine(val);
+        });
+
+        // Teclas especiais: Tab, Seta Cima, Seta Baixo, Ctrl+L
+        termInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            handleTabAutocomplete();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (state.history.length > 0 && state.historyIndex > 0) {
+              state.historyIndex--;
+              termInput.value = state.history[state.historyIndex];
+            }
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (state.historyIndex < state.history.length - 1) {
+              state.historyIndex++;
+              termInput.value = state.history[state.historyIndex];
+            } else {
+              state.historyIndex = state.history.length;
+              termInput.value = '';
+            }
+          } else if (e.ctrlKey && e.key.toLowerCase() === 'l') {
+            e.preventDefault();
+            document.getElementById('terminal-output').innerHTML = '';
+          }
+        });
+
+        // Foca no input ao clicar na área de saída do terminal
+        document.getElementById('terminal-output').addEventListener('click', () => {
+          if (window.getSelection().toString().length === 0) {
+            termInput.focus();
+          }
+        });
+
+        // Botões rápidos
+        document.querySelectorAll('.quick-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            executeCommandLine(btn.getAttribute('data-quick-cmd'));
+            termInput.focus();
+          });
+        });
+
+        document.getElementById('btn-touch-tab').addEventListener('click', () => {
+          handleTabAutocomplete();
+          termInput.focus();
+        });
+
+        document.getElementById('btn-touch-up').addEventListener('click', () => {
+          if (state.history.length > 0 && state.historyIndex > 0) {
+            state.historyIndex--;
+            termInput.value = state.history[state.historyIndex];
+          }
+          termInput.focus();
+        });
+
+        document.getElementById('btn-clear-term').addEventListener('click', () => {
+          document.getElementById('terminal-output').innerHTML = '';
+          termInput.focus();
+        });
+
+        // Dicas progressivas
+        document.getElementById('btn-toggle-hint').addEventListener('click', () => {
+          hintStage = hintStage === 0 ? 1 : 0;
+          renderActiveMissionBanner();
+        });
+
+        document.getElementById('btn-more-hint').addEventListener('click', () => {
+          hintStage = 2;
+          renderActiveMissionBanner();
+        });
+
+        document.getElementById('btn-fill-hint').addEventListener('click', () => {
+          const m = MISSIONS.find(x => x.id === state.activeMissionId);
+          if (m) {
+            termInput.value = m.example;
+            termInput.focus();
+          }
+        });
+
+        // Abas Desktop e Mobile
+        document.querySelectorAll('.side-tab').forEach(btn => {
+          btn.addEventListener('click', () => setSideTab(btn.getAttribute('data-side-tab')));
+        });
+
+        document.querySelectorAll('.mobile-tab').forEach(btn => {
+          btn.addEventListener('click', () => setMobileView(btn.getAttribute('data-mobile-view')));
+        });
+
+        window.addEventListener('resize', () => {
+          setMobileView(activeMobileView);
+        });
+
+        // Som toggle
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          soundEnabled = !soundEnabled;
+          document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+        });
+
+        // Modal Calculadora chmod
+        const modalChmod = document.getElementById('modal-chmod');
+        document.getElementById('btn-open-chmod').addEventListener('click', () => {
+          updateChmodCalculator();
+          modalChmod.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-chmod').addEventListener('click', () => modalChmod.classList.add('hidden'));
+        modalChmod.addEventListener('click', (e) => { if (e.target === modalChmod) modalChmod.classList.add('hidden'); });
+        document.querySelectorAll('.chmod-cb').forEach(cb => cb.addEventListener('change', updateChmodCalculator));
+        document.getElementById('btn-use-chmod').addEventListener('click', () => {
+          const oct = document.getElementById('chmod-u-num').textContent +
+                      document.getElementById('chmod-g-num').textContent +
+                      document.getElementById('chmod-o-num').textContent;
+          termInput.value = `chmod ${oct} `;
+          modalChmod.classList.add('hidden');
+          if (window.innerWidth < 1024) setMobileView('terminal');
+          termInput.focus();
+        });
+
+        // Modal Reset
+        const modalReset = document.getElementById('modal-reset');
+        document.getElementById('btn-reset-modal').addEventListener('click', () => modalReset.classList.remove('hidden'));
+        document.getElementById('btn-cancel-reset').addEventListener('click', () => modalReset.classList.add('hidden'));
+        document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+          modalReset.classList.add('hidden');
+          initSystem();
+          showToast('Sistema reiniciado', 'Arquivos, permissões e processos restaurados.');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
